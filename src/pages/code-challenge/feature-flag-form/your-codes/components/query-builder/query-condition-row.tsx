@@ -1,8 +1,7 @@
 import { memo } from 'react'
-import { X } from 'lucide-react'
 
-import { Button } from '#/components/ui/button'
-
+import { removeArrayItem } from '../../form/array-actions'
+import { keepFocusAfterRemoval } from '../../form/field-feedback'
 import { queryPaths } from '../../form/query-paths'
 import type { QueryNodePath } from '../../form/query-paths'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
@@ -12,6 +11,8 @@ import {
   isOperatorId,
 } from '../../model/operators'
 import { DragHandle } from '../dnd/sortable'
+import { RemoveButton } from '../layout/remove-button'
+import { ATTRIBUTE_SUGGESTIONS_ID } from './attribute-suggestions'
 
 interface QueryConditionRowProps {
   form: FeatureFlagForm
@@ -29,7 +30,13 @@ function QueryConditionRowComponent({
   index,
 }: QueryConditionRowProps) {
   return (
-    <div className="flex min-w-0 flex-1 items-start gap-1.5 rounded-lg border border-border bg-background p-1.5">
+    <div
+      // Every row has an "Attribute", an "Operator" and a remove button;
+      // the group name tells a screen reader user which row they are in.
+      role="group"
+      aria-label={`Condition ${index + 1}`}
+      className="flex min-w-0 flex-1 items-start gap-1.5 rounded-lg border border-border bg-background p-1.5"
+    >
       <DragHandle label="Reorder condition" />
 
       {/* Flex with wrapping: the row adapts to its own width, which shrinks
@@ -41,7 +48,8 @@ function QueryConditionRowComponent({
             <field.TextField
               label="Attribute"
               hideLabel
-              placeholder="Attribute, e.g. group"
+              placeholder="Attribute, e.g. group or role"
+              list={ATTRIBUTE_SUGGESTIONS_ID}
               className="min-w-28 flex-1"
               mono
             />
@@ -89,18 +97,13 @@ function QueryConditionRowComponent({
         </form.AppField>
       </div>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Remove condition"
-        title="Remove condition"
-        onClick={() =>
-          void form.removeFieldValue(queryPaths.children(parentPath), index)
-        }
-      >
-        <X aria-hidden="true" />
-      </Button>
+      <RemoveButton
+        label="Remove condition"
+        onClick={(event) => {
+          keepFocusAfterRemoval(event.currentTarget)
+          removeArrayItem(form, queryPaths.children(parentPath), index)
+        }}
+      />
     </div>
   )
 }

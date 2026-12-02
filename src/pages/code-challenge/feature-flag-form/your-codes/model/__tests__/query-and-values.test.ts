@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { createExampleFlag } from '../defaults'
-import { buildFlagFile, flagFileSchema, getFlagFileJsonSchema } from '../output'
-import { formatLiteral, serializeQuery } from '../query-serializer'
+import { OPERATOR_IDS } from '../operators'
+import { formatLiteral, parseList, serializeQuery } from '../query-serializer'
 import { childrenSignature, findNode, moveNode } from '../query-tree'
-import { featureFlagSchema } from '../schema'
 import type { QueryCondition, QueryGroup, QueryNode } from '../types'
 import { coerceVariationValue, parseVariationValue } from '../variation-value'
 
@@ -35,14 +33,6 @@ function group(
     children,
     ...overrides,
   }
-}
-
-function issuesOf(value: unknown): Record<string, string> {
-  const result = featureFlagSchema.safeParse(value)
-  if (result.success) return {}
-  return Object.fromEntries(
-    result.error.issues.map((issue) => [issue.path.join('.'), issue.message]),
-  )
 }
 
 describe('serializeQuery', () => {
@@ -209,154 +199,52 @@ describe('parseVariationValue', () => {
   })
 })
 
-describe('buildFlagFile', () => {
-  it('reproduces expected.json for the example flag', () => {
-    expect(buildFlagFile(createExampleFlag())).toEqual({
-      flags: {
-        'my-new-feature': {
-          variations: { on: true, off: false },
-          targeting: [
-            { query: "group == 'beta'", percentage: 50, variation: 'on' },
-          ],
-          defaultRule: { variation: 'off' },
-        },
-      },
-    })
+describe('query literals and lists', () => {
+  it('does not turn an identifier with leading zeros into a number', () => {
+    expect(formatLiteral('00123')).toBe("'00123'")
+    expect(formatLiteral('007')).toBe("'007'")
+    expect(formatLiteral('0')).toBe('0')
+    expect(formatLiteral('0.5')).toBe('0.5')
+    expect(formatLiteral('10')).toBe('10')
   })
 
-  it('keeps the key order of expected.json', () => {
-    const output = buildFlagFile(createExampleFlag())
-    const flag = output.flags['my-new-feature']
-    expect(Object.keys(flag)).toEqual([
-      'variations',
-      'targeting',
-      'defaultRule',
+  it('keeps a comma that sits inside quotes', () => {
+    expect(parseList('"a, b", c')).toEqual(['"a, b"', 'c'])
+    expect(parseList("'x,y' ,, z ")).toEqual(["'x,y'", 'z'])
+    expect(parseList(' , ')).toEqual([])
+
+    const root = group('root', [
+      condition('a', {
+        field: 'city',
+        operator: 'in',
+        value: '"Paris, FR", Rome',
+      }),
     ])
-    expect(Object.keys(flag.targeting?.[0] ?? {})).toEqual([
-      'query',
-      'percentage',
-      'variation',
-    ])
+    expect(serializeQuery(root)).toBe("city in ['Paris, FR', 'Rome']")
   })
 
-  it('adds optional keys only when they carry information', () => {
-    const flag = createExampleFlag()
-    flag.enabled = false
-    flag.description = ' Beta rollout '
-    flag.targeting[0].name = 'Beta users'
-    const output = buildFlagFile(flag).flags['my-new-feature']
-    expect(output.disable).toBe(true)
-    expect(output.metadata).toEqual({ description: 'Beta rollout' })
-    expect(output.targeting?.[0].name).toBe('Beta users')
-  })
-
-  it('omits targeting when there are no rules', () => {
-    const flag = createExampleFlag()
-    flag.targeting = []
-    expect(buildFlagFile(flag).flags['my-new-feature']).toEqual({
-      variations: { on: true, off: false },
-      defaultRule: { variation: 'off' },
-    })
-  })
-
-  it('types variation values by flag type', () => {
-    const flag = createExampleFlag()
-    flag.type = 'json'
-    flag.variations[0].value = '{"limit": 10}'
-    flag.variations[1].value = '[1, 2]'
-    expect(buildFlagFile(flag).flags['my-new-feature'].variations).toEqual({
-      on: { limit: 10 },
-      off: [1, 2],
-    })
-  })
-
-  it('produces output that satisfies the published schema', () => {
-    const output = buildFlagFile(createExampleFlag())
-    expect(flagFileSchema.safeParse(output).success).toBe(true)
-    expect(JSON.parse(getFlagFileJsonSchema())).toHaveProperty(
-      'properties.flags',
-    )
-  })
-})
-
-describe('featureFlagSchema', () => {
-  it('accepts the example flag', () => {
-    expect(issuesOf(createExampleFlag())).toEqual({})
-  })
-
-  it('requires a flag name without spaces', () => {
-    const flag = createExampleFlag()
-    flag.name = ''
-    expect(issuesOf(flag)).toEqual({ name: 'Flag name is required' })
-    flag.name = 'my flag'
-    expect(issuesOf(flag).name).toMatch(/without spaces/)
-  })
-
-  it('reports problems at any depth of the condition tree', () => {
-    const flag = createExampleFlag()
-    flag.targeting[0].query.children = [
-      condition('a', { field: '' }),
-      group('g1', [
-        condition('b', { field: 'role', value: ' ' }),
-        group('g2', []),
-        condition('c', { field: 'plan', operator: 'in', value: ' , ' }),
+  it('writes the token of every operator', () => {
+    const tokens = Object.fromEntries(
+      OPERATOR_IDS.map((operator) => [
+        operator,
+        serializeQuery(
+          group('root', [condition('a', { field: 'x', operator, value: '1' })]),
+        ),
       ]),
-    ]
-    expect(issuesOf(flag)).toEqual({
-      'targeting.0.query.children.0.field':
-        'Enter the user attribute to check, e.g. group',
-      'targeting.0.query.children.1.children.0.value':
-        'Enter a value to compare with',
-      'targeting.0.query.children.1.children.1.children':
-        'This group is empty. Add a condition or remove the group.',
-      'targeting.0.query.children.1.children.2.value':
-        'Enter one or more values separated by commas',
-    })
-  })
-
-  it('does not require a value for the presence operator', () => {
-    const flag = createExampleFlag()
-    flag.targeting[0].query.children = [
-      condition('a', { field: 'email', operator: 'pr', value: '' }),
-    ]
-    expect(issuesOf(flag)).toEqual({})
-  })
-
-  it('reports cross-field problems together with field problems', () => {
-    const flag = createExampleFlag()
-    flag.name = ''
-    flag.type = 'number'
-    flag.variations[1].name = 'on'
-    flag.targeting[0].variationId = 'gone'
-    flag.targeting[0].percentage = 150
-    flag.defaultRule.variationId = ''
-    const issues = issuesOf(flag)
-    expect(Object.keys(issues).sort()).toEqual([
-      'defaultRule.variationId',
-      'name',
-      'targeting.0.percentage',
-      'targeting.0.variationId',
-      'variations.0.value',
-      'variations.1.name',
-      'variations.1.value',
-    ])
-    expect(issues['variations.1.name']).toMatch(/already used/)
-    expect(issues['targeting.0.percentage']).toBe(
-      'Percentage cannot be above 100',
     )
-  })
-
-  it('rejects an empty percentage', () => {
-    const flag = createExampleFlag()
-    flag.targeting[0].percentage = Number.NaN
-    expect(issuesOf(flag)).toEqual({
-      'targeting.0.percentage': 'Enter a percentage between 0 and 100',
+    expect(tokens).toEqual({
+      eq: 'x == 1',
+      ne: 'x != 1',
+      lt: 'x < 1',
+      le: 'x <= 1',
+      gt: 'x > 1',
+      ge: 'x >= 1',
+      // Text operators only compare strings.
+      co: "x co '1'",
+      sw: "x sw '1'",
+      ew: "x ew '1'",
+      in: 'x in [1]',
+      pr: 'x pr',
     })
-  })
-
-  it('requires at least one variation', () => {
-    const flag = createExampleFlag()
-    flag.variations = []
-    expect(issuesOf(flag).variations).toMatch(/at least one variation/)
   })
 })

@@ -5,16 +5,17 @@ import {
   SelectField,
   SwitchField,
   ToggleField,
-} from '../components/fields/choice-fields'
+} from './fields/choice-fields'
 import {
+  DateTimeField,
   NumberField,
   TextField,
   TextareaField,
-} from '../components/fields/text-fields'
-import { createExampleFlag } from '../model/defaults'
-import { featureFlagSchema } from '../model/schema'
-import type { FeatureFlagFormValues } from '../model/types'
+} from './fields/text-fields'
+import { createExampleState } from '../model/defaults'
+import type { EditorFormValues } from '../model/types'
 import { fieldContext, formContext } from './form-context'
+import { validateEditor } from './validate-editor'
 
 const { useAppForm } = createFormHook({
   fieldContext,
@@ -23,6 +24,7 @@ const { useAppForm } = createFormHook({
     TextField,
     TextareaField,
     NumberField,
+    DateTimeField,
     SelectField,
     SwitchField,
     SegmentedField,
@@ -31,21 +33,21 @@ const { useAppForm } = createFormHook({
   formComponents: {},
 })
 
-const DEFAULT_VALUES: FeatureFlagFormValues = createExampleFlag()
+const DEFAULT_VALUES: EditorFormValues = createExampleState()
 
 interface UseFeatureFlagFormOptions {
   /** Called with the form values once they pass validation on submit. */
-  onValid: (values: FeatureFlagFormValues) => void
+  onValid: (values: EditorFormValues) => void
   /** Called when a submit is rejected by validation. */
   onInvalid: () => void
 }
 
 /**
- * The single form instance behind the editor.
+ * The single form instance behind the editor. It holds every flag.
  *
- * One Zod schema validates the whole value on every change. TanStack Form
- * distributes the issues to the matching fields, so no field declares its own
- * validator and the rules live in `model/schema.ts` only.
+ * One Zod schema validates the whole value on every change (see
+ * `validate-editor.ts`). No field declares its own validator, so the rules
+ * live in `model/schema.ts` only.
  */
 export function useFeatureFlagForm({
   onValid,
@@ -53,7 +55,7 @@ export function useFeatureFlagForm({
 }: UseFeatureFlagFormOptions) {
   return useAppForm({
     defaultValues: DEFAULT_VALUES,
-    validators: { onChange: featureFlagSchema },
+    validators: { onChange: ({ value }) => validateEditor(value) },
     onSubmit: ({ value }) => onValid(value),
     onSubmitInvalid: onInvalid,
   })

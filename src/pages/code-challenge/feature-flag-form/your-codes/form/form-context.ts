@@ -5,5 +5,5 @@ import { createFormHookContexts } from '@tanstack/react-form'
  * read their own state through `useFieldContext`, so they never receive
  * `value`, `onChange` or `errors` as props.
  */
-export const { fieldContext, formContext, useFieldContext, useFormContext } =
+export const { fieldContext, formContext, useFieldContext } =
   createFormHookContexts()

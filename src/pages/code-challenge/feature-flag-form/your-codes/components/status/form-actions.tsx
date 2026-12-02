@@ -4,12 +4,12 @@ import { CircleCheck, RotateCcw } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
-import type { FeatureFlagFormValues } from '../../model/types'
+import type { EditorFormValues } from '../../model/types'
 
 interface FormActionsProps {
   form: FeatureFlagForm
   /** The values that last passed validation, if any. */
-  validatedValues: FeatureFlagFormValues | null
+  validatedValues: EditorFormValues | null
   onReset: () => void
 }
 
@@ -37,12 +37,14 @@ export function FormActions({
           {isValidated ? (
             <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
               <CircleCheck aria-hidden="true" className="size-4" />
-              No problems found. The JSON is ready to use.
+              No problems found. The flag file is ready to use.
             </span>
           ) : null}
         </p>
-        <Button type="submit" size="lg">
-          Validate flag
+        {/* Outline: what the form produces is the file, so the one filled
+            button of the editor is Download, in the preview. */}
+        <Button type="submit" variant="outline">
+          Validate file
         </Button>
       </div>
     </div>

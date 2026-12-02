@@ -3,10 +3,10 @@ import type { ReactNode } from 'react'
 import { Label } from '#/components/ui/label'
 import { cn } from '#/lib/utils'
 
-import { useFieldFeedback } from '../../form/field-feedback'
+import { useFieldFeedback } from '../field-feedback'
 
 /** Accessibility wiring every control receives from its shell. */
-export interface ControlProps {
+interface ControlProps {
   id: string
   'aria-invalid': true | undefined
   'aria-describedby': string | undefined
@@ -18,6 +18,12 @@ export interface FieldShellProps {
   hideLabel?: boolean
   description?: string
   className?: string
+  /**
+   * `always` shows a problem even on a field the user has not visited. For
+   * problems that are the direct result of something the user just did
+   * elsewhere, e.g. removing the variation this field refers to.
+   */
+  showMessage?: 'when-visited' | 'always'
 }
 
 /**
@@ -29,9 +35,10 @@ export function FieldShell({
   hideLabel = false,
   description,
   className,
+  showMessage = 'when-visited',
   children,
 }: FieldShellProps & { children: (control: ControlProps) => ReactNode }) {
-  const { id, message } = useFieldFeedback()
+  const { id, message } = useFieldFeedback(showMessage === 'always')
   const messageId = `${id}-message`
   const hasMessage = Boolean(message ?? description)
 

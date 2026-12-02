@@ -4,14 +4,18 @@ import { Input } from '#/components/ui/input'
 import { Textarea } from '#/components/ui/textarea'
 import { cn } from '#/lib/utils'
 
-import { useFieldContext } from '../../form/form-context'
+import { MAX_LOCAL_DATE_TIME } from '../../model/rollout-date'
+import { useFieldContext } from '../form-context'
 import { FieldShell } from './field-shell'
 import type { FieldShellProps } from './field-shell'
 
 interface TextFieldProps
   extends
     FieldShellProps,
-    Pick<ComponentProps<'input'>, 'placeholder' | 'inputMode' | 'maxLength'> {
+    Pick<
+      ComponentProps<'input'>,
+      'placeholder' | 'inputMode' | 'maxLength' | 'list'
+    > {
   /** Monospace, for identifiers and query values. */
   mono?: boolean
 }
@@ -21,6 +25,7 @@ export function TextField({
   placeholder,
   inputMode,
   maxLength,
+  list,
   ...shell
 }: TextFieldProps) {
   const field = useFieldContext<string>()
@@ -37,6 +42,7 @@ export function TextField({
           placeholder={placeholder}
           inputMode={inputMode}
           maxLength={maxLength}
+          list={list}
           autoComplete="off"
           spellCheck={false}
           className={cn(mono && 'font-mono')}
@@ -85,7 +91,7 @@ export function TextareaField({
 interface NumberFieldProps
   extends
     FieldShellProps,
-    Pick<ComponentProps<'input'>, 'min' | 'max' | 'step'> {
+    Pick<ComponentProps<'input'>, 'min' | 'max' | 'step' | 'placeholder'> {
   /** Unit shown inside the control, e.g. `%`. */
   suffix?: string
 }
@@ -95,9 +101,14 @@ export function NumberField({
   min,
   max,
   step,
+  placeholder,
   ...shell
 }: NumberFieldProps) {
-  const field = useFieldContext<number>()
+  // `undefined` happens for optional numbers, such as the rollout share of a
+  // variation that was added after the rollout was set up.
+  const field = useFieldContext<number | undefined>()
+  const value = field.state.value
+  const hasNumber = typeof value === 'number' && !Number.isNaN(value)
 
   return (
     <FieldShell {...shell}>
@@ -109,7 +120,7 @@ export function NumberField({
             name={field.name}
             // An emptied input is stored as NaN, which the schema rejects with
             // a clear message instead of silently becoming 0.
-            value={Number.isNaN(field.state.value) ? '' : field.state.value}
+            value={hasNumber ? value : ''}
             onChange={(event) =>
               field.handleChange(
                 event.target.value === ''
@@ -121,6 +132,7 @@ export function NumberField({
             min={min}
             max={max}
             step={step}
+            placeholder={placeholder}
             className={cn('tabular-nums', suffix && 'pr-7')}
           />
           {suffix ? (
@@ -132,6 +144,28 @@ export function NumberField({
             </span>
           ) : null}
         </div>
+      )}
+    </FieldShell>
+  )
+}
+
+/** A local date and time, stored as the control's own `YYYY-MM-DDTHH:mm`. */
+export function DateTimeField(shell: FieldShellProps) {
+  const field = useFieldContext<string>()
+
+  return (
+    <FieldShell {...shell}>
+      {(control) => (
+        <Input
+          {...control}
+          type="datetime-local"
+          name={field.name}
+          value={field.state.value}
+          onChange={(event) => field.handleChange(event.target.value)}
+          onBlur={field.handleBlur}
+          max={MAX_LOCAL_DATE_TIME}
+          className="tabular-nums"
+        />
       )}
     </FieldShell>
   )

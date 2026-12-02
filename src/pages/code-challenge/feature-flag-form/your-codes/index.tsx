@@ -7,7 +7,7 @@ function YourCode() {
     <section>
       <Header
         title="Feature Flag Editor"
-        subTitle="Describe a flag on the left. The flag file on the right updates as you type."
+        subTitle="Describe a flag in the form. The flag file preview updates as you type."
       />
       <FeatureFlagEditor />
     </section>

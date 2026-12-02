@@ -25,7 +25,7 @@ export function findNode(root: QueryGroup, id: string): NodeLocation | null {
   return null
 }
 
-export function containsNode(node: QueryNode, id: string): boolean {
+function containsNode(node: QueryNode, id: string): boolean {
   if (node.id === id) return true
   return (
     node.kind === 'group' &&

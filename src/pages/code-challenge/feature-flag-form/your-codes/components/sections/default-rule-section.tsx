@@ -1,27 +1,21 @@
 import { memo } from 'react'
 
-import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
-import { useVariationOptions } from '../../form/use-variation-options'
+import { servePaths } from '../../form/serve-paths'
 import { SectionCard } from '../layout/section-card'
+import type { FlagSectionProps } from './flag-section-props'
+import { ServeEditor } from './serve-editor'
 
-function DefaultRuleSectionComponent({ form }: { form: FeatureFlagForm }) {
-  const variationOptions = useVariationOptions(form)
-
+function DefaultRuleSectionComponent({ form, flagIndex }: FlagSectionProps) {
   return (
     <SectionCard
       title="Default rule"
       description="What a user gets when no targeting rule matches."
     >
-      <form.AppField name="defaultRule.variationId">
-        {(field) => (
-          <field.SelectField
-            label="Serve"
-            options={variationOptions}
-            placeholder="Select a variation"
-            className="@md:max-w-xs"
-          />
-        )}
-      </form.AppField>
+      <ServeEditor
+        form={form}
+        flagIndex={flagIndex}
+        path={servePaths.defaultRule(flagIndex)}
+      />
     </SectionCard>
   )
 }

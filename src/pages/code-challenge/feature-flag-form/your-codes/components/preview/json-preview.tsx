@@ -3,7 +3,9 @@ import {
   lazy,
   memo,
   useDeferredValue,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import { useStore } from '@tanstack/react-form'
@@ -14,65 +16,68 @@ import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
-import { collectIssues } from '../../form/form-issues'
-import { toFeatureFlag } from '../../form/query-paths'
+import { FOCUS_RING } from '../../form/fields/focus-ring'
+import { countIssues } from '../../form/form-issues'
+import { toEditorState } from '../../form/query-paths'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
 import { getFlagFileJsonSchema, stringifyFlagFile } from '../../model/output'
-import type { FeatureFlagFormValues } from '../../model/types'
+import type { EditorFormValues } from '../../model/types'
 
 const MonacoViewer = lazy(() => import('./monaco-viewer'))
 
 const DOCUMENTS = {
-  output: { label: 'flags.json', path: 'flags.json' },
-  schema: { label: 'JSON Schema', path: 'flags.schema.json' },
+  output: {
+    label: 'flags.json',
+    path: 'flags.json',
+    hint: 'The flag file, in the format of the assignment (expected.json).',
+  },
+  goff: {
+    label: 'GO Feature Flag',
+    path: 'flags.goff.json',
+    hint: 'The same flags as GO Feature Flag loads them: no "flags" wrapper and double quotes in queries.',
+  },
+  schema: {
+    label: 'JSON Schema',
+    path: 'flags.schema.json',
+    hint: 'The JSON Schema that flags.json follows.',
+  },
 } as const
 
 type DocumentId = keyof typeof DOCUMENTS
 const DOCUMENT_IDS = Object.keys(DOCUMENTS) as DocumentId[]
 
-function getDocument(id: DocumentId, values: FeatureFlagFormValues): string {
-  return id === 'schema'
-    ? getFlagFileJsonSchema()
-    : stringifyFlagFile(toFeatureFlag(values))
+function getDocument(id: DocumentId, values: EditorFormValues): string {
+  switch (id) {
+    case 'schema':
+      return getFlagFileJsonSchema()
+    case 'goff':
+      return stringifyFlagFile(toEditorState(values), 'goff')
+    case 'output':
+      return stringifyFlagFile(toEditorState(values))
+  }
 }
 
 /**
- * Live view of what the form produces: the flag file itself and the JSON
- * Schema that file follows.
+ * Live view of what the form produces: the flag file in the assignment's
+ * format, the same flags as GO Feature Flag loads them, and the JSON Schema
+ * the flag file follows.
  */
 function JsonPreviewComponent({ form }: { form: FeatureFlagForm }) {
   const [documentId, setDocumentId] = useState<DocumentId>('output')
-  const [copied, setCopied] = useState(false)
-
-  // Read on demand, so the toolbar never re-renders while the user types.
-  const currentDocument = () => getDocument(documentId, form.state.values)
-
-  async function copy() {
-    await navigator.clipboard.writeText(currentDocument())
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
-  }
-
-  function download() {
-    const blob = new Blob([currentDocument()], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = DOCUMENTS[documentId].path
-    link.click()
-    URL.revokeObjectURL(url)
-  }
 
   return (
     <section
       aria-label="Live preview"
       className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xs"
     >
-      <header className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+      {/* Two fixed rows, so nothing jumps when the badge changes width. */}
+      <header className="space-y-2 border-b border-border px-3 py-2 [&_button:enabled]:cursor-pointer">
+        {/* A filled track with a raised segment: the open document stays
+            easy to spot in both themes, and the three fit the narrow column. */}
         <div
           role="group"
           aria-label="Document"
-          className="inline-flex rounded-lg border border-input p-0.5"
+          className="flex w-full rounded-lg bg-muted p-0.5"
         >
           {DOCUMENT_IDS.map((id) => (
             <button
@@ -81,10 +86,11 @@ function JsonPreviewComponent({ form }: { form: FeatureFlagForm }) {
               aria-pressed={id === documentId}
               onClick={() => setDocumentId(id)}
               className={cn(
-                'h-6 rounded-md px-2 font-mono text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                'h-6 flex-auto rounded-md px-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+                FOCUS_RING,
                 id === documentId
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'bg-background text-foreground shadow-xs dark:bg-input'
+                  : 'text-foreground/70 hover:text-foreground',
               )}
             >
               {DOCUMENTS[id].label}
@@ -92,34 +98,12 @@ function JsonPreviewComponent({ form }: { form: FeatureFlagForm }) {
           ))}
         </div>
 
-        <ValidityBadge form={form} />
-
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={copied ? 'Copied' : 'Copy to clipboard'}
-            title={copied ? 'Copied' : 'Copy to clipboard'}
-            onClick={() => void copy()}
-          >
-            {copied ? (
-              <Check aria-hidden="true" />
-            ) : (
-              <Copy aria-hidden="true" />
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Download file"
-            title="Download file"
-            onClick={download}
-          >
-            <Download aria-hidden="true" />
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ValidityBadge form={form} />
+          <ExportButtons form={form} documentId={documentId} />
         </div>
+
+        <DocumentNote form={form} documentId={documentId} />
       </header>
 
       <div className="min-h-0 flex-1">
@@ -135,9 +119,47 @@ function JsonPreviewComponent({ form }: { form: FeatureFlagForm }) {
 
 export const JsonPreview = memo(JsonPreviewComponent)
 
+/**
+ * Says what the open tab is. For the GO Feature Flag format it also says
+ * what that format cannot express, so a rule that serves "on to 50%" is not
+ * silently turned into "on to everyone".
+ */
+function DocumentNote({
+  form,
+  documentId,
+}: {
+  form: FeatureFlagForm
+  documentId: DocumentId
+}) {
+  const droppedPercentages = useStore(form.store, (state) =>
+    documentId === 'goff'
+      ? state.values.flags
+          .flatMap((flag) => flag.targeting)
+          .filter(
+            (rule) =>
+              rule.serve.mode === 'variation' && rule.percentage !== 100,
+          ).length
+      : 0,
+  )
+
+  return (
+    <p className="text-xs text-muted-foreground">
+      {DOCUMENTS[documentId].hint}
+      {droppedPercentages > 0 ? (
+        <span className="text-amber-700 dark:text-amber-300">
+          {' '}
+          {droppedPercentages === 1
+            ? '1 rule serves its variation to a percentage of matching users. GO Feature Flag has no such setting, so it is left out: use a percentage rollout instead.'
+            : `${droppedPercentages} rules serve their variation to a percentage of matching users. GO Feature Flag has no such setting, so it is left out: use a percentage rollout instead.`}
+        </span>
+      ) : null}
+    </p>
+  )
+}
+
 interface LiveDocumentProps {
   documentId: DocumentId
-  values: FeatureFlagFormValues
+  values: EditorFormValues
 }
 
 function LiveDocument({ documentId, values }: LiveDocumentProps) {
@@ -149,21 +171,24 @@ function LiveDocument({ documentId, values }: LiveDocumentProps) {
   // editor catch up a frame later.
   const deferredText = useDeferredValue(text)
 
-  // The same text as plain markup: what the server renders, and what is
-  // visible until Monaco has loaded.
-  const plain = <PlainDocument text={deferredText} />
-
-  return (
-    <ClientOnly fallback={plain}>
-      <Suspense fallback={plain}>
-        <MonacoViewer
-          value={deferredText}
-          path={DOCUMENTS[documentId].path}
-          loading={plain}
-        />
-      </Suspense>
-    </ClientOnly>
-  )
+  // Memoized on the text: while the deferred value lags behind, this render
+  // returns the very same elements and React skips the editor entirely.
+  return useMemo(() => {
+    // The same text as plain markup: what the server renders, and what is
+    // visible until Monaco has loaded.
+    const plain = <PlainDocument text={deferredText} />
+    return (
+      <ClientOnly fallback={plain}>
+        <Suspense fallback={plain}>
+          <MonacoViewer
+            value={deferredText}
+            path={DOCUMENTS[documentId].path}
+            loading={plain}
+          />
+        </Suspense>
+      </ClientOnly>
+    )
+  }, [deferredText, documentId])
 }
 
 function PlainDocument({ text }: { text: string }) {
@@ -174,22 +199,175 @@ function PlainDocument({ text }: { text: string }) {
   )
 }
 
-/** Counts the form's current problems, shown or not. */
-function ValidityBadge({ form }: { form: FeatureFlagForm }) {
-  const issueCount = useStore(
-    form.store,
-    (state) => collectIssues(state.errorMap.onChange).length,
-  )
+function useIssueCount(form: FeatureFlagForm): number {
+  return useStore(form.store, (state) => countIssues(state.errorMap.onChange))
+}
 
-  return issueCount === 0 ? (
-    <Badge variant="success">
-      <CircleCheck aria-hidden="true" />
-      Valid
-    </Badge>
-  ) : (
-    <Badge variant="destructive">
-      <CircleAlert aria-hidden="true" />
-      {issueCount} {issueCount === 1 ? 'problem' : 'problems'}
-    </Badge>
+/** What the last export did, shown for a moment next to the buttons. */
+type ExportFeedback = 'idle' | 'copied' | 'failed' | 'downloaded'
+
+const COPY_FAILED = 'Could not copy. Select the text and copy it by hand.'
+const FEEDBACK_MS = 2500
+const DONE_ICON = 'text-emerald-600 dark:text-emerald-400'
+
+interface ExportButtonsProps {
+  form: FeatureFlagForm
+  documentId: DocumentId
+}
+
+/**
+ * Copy and download. A flag file with problems is not offered for export:
+ * duplicate or empty names would silently drop entries from it.
+ */
+function ExportButtons({ form, documentId }: ExportButtonsProps) {
+  const [feedback, setFeedback] = useState<ExportFeedback>('idle')
+  const resetTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(resetTimer.current), [])
+
+  const hasProblems = useIssueCount(form) > 0
+  const blocked = documentId !== 'schema' && hasProblems
+  const blockedHint = 'Fix the problems before exporting the flag file'
+  const fileName = DOCUMENTS[documentId].path
+
+  // Read on demand, so nothing here re-renders while the user types.
+  const currentDocument = () => getDocument(documentId, form.state.values)
+
+  function show(next: ExportFeedback) {
+    window.clearTimeout(resetTimer.current)
+    setFeedback(next)
+    // A failure stays until the next attempt: it says what to do instead.
+    if (next === 'failed') return
+    resetTimer.current = window.setTimeout(
+      () => setFeedback('idle'),
+      FEEDBACK_MS,
+    )
+  }
+
+  async function copy() {
+    try {
+      // `navigator.clipboard` only exists on https and localhost.
+      await navigator.clipboard.writeText(currentDocument())
+      show('copied')
+    } catch {
+      show('failed')
+    }
+  }
+
+  function download() {
+    const blob = new Blob([currentDocument()], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    link.click()
+    URL.revokeObjectURL(url)
+    show('downloaded')
+  }
+
+  const message =
+    feedback === 'copied'
+      ? 'Copied'
+      : feedback === 'downloaded'
+        ? `Downloaded ${fileName}`
+        : feedback === 'failed'
+          ? COPY_FAILED
+          : ''
+
+  return (
+    <>
+      {/* One status line: read out when an export succeeds, and printed on a
+          line of its own when copying failed, since that needs an action. */}
+      <span
+        role="status"
+        className={
+          feedback === 'failed'
+            ? 'order-last basis-full text-xs text-destructive'
+            : 'sr-only'
+        }
+      >
+        {message}
+      </span>
+      {/* Disabled buttons ignore the pointer, so the wrapper carries the
+          reason they are disabled. */}
+      <div
+        title={blocked ? blockedHint : undefined}
+        className={cn(
+          'ml-auto flex items-center gap-1',
+          blocked && 'cursor-not-allowed',
+        )}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={blocked}
+          aria-label="Copy to clipboard"
+          title={blocked ? undefined : 'Copy to clipboard'}
+          onClick={() => void copy()}
+        >
+          {feedback === 'copied' ? (
+            <Check aria-hidden="true" className={DONE_ICON} />
+          ) : feedback === 'failed' ? (
+            <CircleAlert aria-hidden="true" className="text-destructive" />
+          ) : (
+            <Copy aria-hidden="true" />
+          )}
+        </Button>
+        {/* The filled button of the editor: the file is what it is for. */}
+        <Button
+          type="button"
+          size="sm"
+          disabled={blocked}
+          title={blocked ? undefined : `Download ${fileName}`}
+          onClick={download}
+          className="hover:bg-primary/90"
+        >
+          {feedback === 'downloaded' ? (
+            <Check aria-hidden="true" />
+          ) : (
+            <Download aria-hidden="true" />
+          )}
+          Download
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/**
+ * Counts the form's current problems, including those on fields the user has
+ * not visited and on flags that are not open. Pressing it runs the same check
+ * as the Validate button, which lists every problem with a link to it, so a
+ * problem that is counted can always be found.
+ */
+function ValidityBadge({ form }: { form: FeatureFlagForm }) {
+  const issueCount = useIssueCount(form)
+
+  if (issueCount === 0) {
+    return (
+      <Badge variant="success">
+        <CircleCheck aria-hidden="true" />
+        Valid
+      </Badge>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      title="Show the problems"
+      onClick={() => void form.handleSubmit()}
+      className={cn('rounded-full', FOCUS_RING)}
+    >
+      {/* Outlined instead of tinted: red text on the red tint is too faint
+          in the light theme. */}
+      <Badge
+        variant="destructive"
+        className="cursor-pointer border-destructive/50 bg-transparent hover:underline"
+      >
+        <CircleAlert aria-hidden="true" />
+        {issueCount} {issueCount === 1 ? 'problem' : 'problems'}
+      </Badge>
+    </button>
   )
 }

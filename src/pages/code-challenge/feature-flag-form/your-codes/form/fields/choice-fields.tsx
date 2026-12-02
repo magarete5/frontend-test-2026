@@ -3,9 +3,10 @@ import { NativeSelect } from '#/components/ui/native-select'
 import { Switch } from '#/components/ui/switch'
 import { cn } from '#/lib/utils'
 
-import { fieldDomId } from '../../form/field-feedback'
-import { useFieldContext } from '../../form/form-context'
+import { fieldDomId } from '../field-feedback'
+import { useFieldContext } from '../form-context'
 import { FieldShell } from './field-shell'
+import { FOCUS_RING } from './focus-ring'
 import type { FieldShellProps } from './field-shell'
 
 export interface Option {
@@ -82,6 +83,9 @@ export function SwitchField({ label, description }: SwitchFieldProps) {
         onCheckedChange={field.handleChange}
         onBlur={field.handleBlur}
         aria-describedby={description ? descriptionId : undefined}
+        // The template's off state is too faint to tell the track from the
+        // card behind it.
+        className="data-[state=unchecked]:bg-muted-foreground/60"
       />
     </div>
   )
@@ -101,7 +105,8 @@ export function SegmentedField({ label, options }: SegmentedFieldProps) {
     <div
       role="group"
       aria-label={label}
-      className="inline-flex shrink-0 rounded-lg border border-input p-0.5"
+      // As tall as the buttons that share its row.
+      className="inline-flex h-7 shrink-0 items-center rounded-lg border border-input bg-background p-0.5"
     >
       {options.map((option) => {
         const selected = option.value === field.state.value
@@ -112,10 +117,11 @@ export function SegmentedField({ label, options }: SegmentedFieldProps) {
             aria-pressed={selected}
             onClick={() => field.handleChange(option.value)}
             className={cn(
-              'h-6 rounded-md px-2 text-xs font-semibold tracking-wide uppercase transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              'h-5.5 rounded-md px-2 text-xs font-semibold tracking-wide uppercase transition-colors',
+              FOCUS_RING,
               selected
                 ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground',
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
           >
             {option.label}
@@ -127,13 +133,14 @@ export function SegmentedField({ label, options }: SegmentedFieldProps) {
 }
 
 interface ToggleFieldProps {
-  /** Accessible name; `text` is what is printed on the button. */
-  label: string
+  /** Printed on the button, and therefore also its accessible name. */
   text: string
+  /** Explains the effect, shown as a tooltip. */
+  hint: string
 }
 
 /** A pressable chip for a boolean, used for the group's NOT modifier. */
-export function ToggleField({ label, text }: ToggleFieldProps) {
+export function ToggleField({ text, hint }: ToggleFieldProps) {
   const field = useFieldContext<boolean>()
   const pressed = field.state.value
 
@@ -141,14 +148,16 @@ export function ToggleField({ label, text }: ToggleFieldProps) {
     <button
       type="button"
       aria-pressed={pressed}
-      aria-label={label}
-      title={label}
+      title={hint}
       onClick={() => field.handleChange(!pressed)}
       className={cn(
-        'h-7 shrink-0 rounded-lg border px-2 text-xs font-semibold tracking-wide uppercase transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'h-7 shrink-0 rounded-lg border px-2 text-xs font-semibold tracking-wide uppercase transition-colors',
+        FOCUS_RING,
+        // Pressed looks like the selected AND / OR segment beside it. Amber
+        // is kept for warnings.
         pressed
-          ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-          : 'border-input text-muted-foreground hover:text-foreground',
+          ? 'border-primary bg-primary text-primary-foreground'
+          : 'border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
       )}
     >
       {text}

@@ -46,7 +46,7 @@ export default function MonacoViewer({
       value={value}
       theme={isDark ? 'vs-dark' : 'light'}
       loading={loading}
-      options={OPTIONS}
+      options={{ ...OPTIONS, ariaLabel: `${path} preview, read-only` }}
     />
   )
 }

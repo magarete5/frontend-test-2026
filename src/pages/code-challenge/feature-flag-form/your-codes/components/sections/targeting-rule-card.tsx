@@ -1,33 +1,48 @@
 import { memo } from 'react'
-import { Trash2 } from 'lucide-react'
 
 import { Badge } from '#/components/ui/badge'
-import { Button } from '#/components/ui/button'
 
+import { removeArrayItem } from '../../form/array-actions'
+import { keepFocusAfterRemoval } from '../../form/field-feedback'
 import { getQueryGroup, queryPaths } from '../../form/query-paths'
-import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
-import { useVariationOptions } from '../../form/use-variation-options'
+import { servePaths } from '../../form/serve-paths'
 import { serializeQuery } from '../../model/query-serializer'
 import { DragHandle } from '../dnd/sortable'
+import { RemoveButton } from '../layout/remove-button'
 import { QueryBuilder } from '../query-builder/query-builder'
+import type { FlagSectionProps } from './flag-section-props'
+import { ServeEditor } from './serve-editor'
 
-interface TargetingRuleCardProps {
-  form: FeatureFlagForm
+interface TargetingRuleCardProps extends FlagSectionProps {
+  /** Position of the rule within the flag. */
   index: number
 }
 
-function TargetingRuleCardComponent({ form, index }: TargetingRuleCardProps) {
-  const variationOptions = useVariationOptions(form)
+function TargetingRuleCardComponent({
+  form,
+  flagIndex,
+  index,
+}: TargetingRuleCardProps) {
   const position = index + 1
 
   return (
-    <article className="rounded-lg border border-border bg-background">
-      <header className="flex items-start gap-2 border-b border-border p-2.5">
+    <article
+      aria-label={`Rule ${position}`}
+      className="rounded-lg border border-border bg-background"
+    >
+      <header className="flex items-start gap-2 border-b border-border p-3">
         <DragHandle label={`Reorder rule ${position}`} />
-        <Badge variant="secondary" className="mt-1.5">
-          Rule {position}
+        {/* The order rules are checked in. Only the number: a rule's own
+            name may also read "Rule 2", and stays with it when it moves. */}
+        <Badge
+          variant="secondary"
+          className="mt-1.5 tabular-nums"
+          title={`Checked in position ${position}`}
+        >
+          <span aria-hidden="true">#{position}</span>
+          <span className="sr-only">Position {position}</span>
         </Badge>
-        <form.AppField name={`targeting[${index}].name`}>
+        <form.AppField name={`flags[${flagIndex}].targeting[${index}].name`}>
           {(field) => (
             <field.TextField
               label={`Rule ${position} name`}
@@ -37,52 +52,32 @@ function TargetingRuleCardComponent({ form, index }: TargetingRuleCardProps) {
             />
           )}
         </form.AppField>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={`Remove rule ${position}`}
+        <RemoveButton
+          label={`Remove rule ${position}`}
           title="Remove rule"
-          onClick={() => void form.removeFieldValue('targeting', index)}
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
+          onClick={(event) => {
+            // A rule holds a condition tree and a rollout; there is no undo.
+            if (!window.confirm(`Remove rule ${position} and its conditions?`))
+              return
+            keepFocusAfterRemoval(event.currentTarget)
+            removeArrayItem(form, `flags[${flagIndex}].targeting`, index)
+          }}
+        />
       </header>
 
       <div className="space-y-3 p-3">
         <RuleStepLabel>If the user matches</RuleStepLabel>
-        <QueryBuilder form={form} ruleIndex={index} />
-        <QueryPreview form={form} ruleIndex={index} />
+        <QueryBuilder form={form} flagIndex={flagIndex} ruleIndex={index} />
+        <QueryPreview form={form} flagIndex={flagIndex} index={index} />
 
         <RuleStepLabel>Then serve</RuleStepLabel>
-        <div className="grid gap-2 @md:grid-cols-[minmax(0,1fr)_auto_7rem_auto] @md:items-start">
-          <form.AppField name={`targeting[${index}].variationId`}>
-            {(field) => (
-              <field.SelectField
-                label="Variation to serve"
-                hideLabel
-                options={variationOptions}
-                placeholder="Select a variation"
-              />
-            )}
-          </form.AppField>
-          <span className="text-sm text-muted-foreground @md:mt-1.5">to</span>
-          <form.AppField name={`targeting[${index}].percentage`}>
-            {(field) => (
-              <field.NumberField
-                label="Percentage of matching users"
-                hideLabel
-                suffix="%"
-                min={0}
-                max={100}
-                step={1}
-              />
-            )}
-          </form.AppField>
-          <span className="text-sm text-muted-foreground @md:mt-1.5">
-            of matching users
-          </span>
-        </div>
+        <ServeEditor
+          form={form}
+          flagIndex={flagIndex}
+          path={servePaths.rule(flagIndex, index)}
+          shareName={servePaths.ruleShare(flagIndex, index)}
+          hideLabel
+        />
       </div>
     </article>
   )
@@ -92,33 +87,33 @@ export const TargetingRuleCard = memo(TargetingRuleCardComponent)
 
 function RuleStepLabel({ children }: { children: string }) {
   return (
-    <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+    // Extra room above the second step, so the two read as two groups.
+    <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase not-first:pt-2">
       {children}
     </p>
   )
 }
 
 /** The query string this rule produces, updated as the tree changes. */
-function QueryPreview({
-  form,
-  ruleIndex,
-}: {
-  form: FeatureFlagForm
-  ruleIndex: number
-}) {
+function QueryPreview({ form, flagIndex, index }: TargetingRuleCardProps) {
   return (
     <form.Subscribe
       selector={(state) => {
-        const root = getQueryGroup(state.values, queryPaths.rule(ruleIndex))
+        const root = getQueryGroup(
+          state.values,
+          queryPaths.rule(flagIndex, index),
+        )
         return root ? serializeQuery(root) : ''
       }}
     >
       {(query) => (
-        <p className="rounded-lg bg-muted px-3 py-2 font-mono text-xs break-words">
+        <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono text-xs break-words">
           <span className="text-muted-foreground select-none">query: </span>
           {query === '' ? (
+            // A new rule already has an empty condition row; what is missing
+            // is its attribute.
             <span className="text-muted-foreground italic">
-              add a condition to build the query
+              enter an attribute to build the query
             </span>
           ) : (
             query

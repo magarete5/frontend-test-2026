@@ -2,12 +2,18 @@ import { memo } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useStore } from '@tanstack/react-form'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
-import { fieldDomId } from '../../form/field-feedback'
+import { removeArrayItem } from '../../form/array-actions'
+import {
+  fieldDomId,
+  focusAddedField,
+  keepFocusAfterRemoval,
+} from '../../form/field-feedback'
+import { FOCUS_RING } from '../../form/fields/focus-ring'
 import { getFieldMessage } from '../../form/form-issues'
 import { queryPaths } from '../../form/query-paths'
 import type { QueryNodePath } from '../../form/query-paths'
@@ -16,6 +22,7 @@ import { useQueryGroup } from '../../form/use-query-group'
 import { createCondition, createGroup } from '../../model/defaults'
 import { COMBINATORS } from '../../model/operators'
 import { DragHandle, SortableItem } from '../dnd/sortable'
+import { RemoveButton } from '../layout/remove-button'
 import { QueryConditionRow } from './query-condition-row'
 import type { EmptyGroupDropData } from './query-drop'
 
@@ -64,8 +71,14 @@ function QueryGroupEditorComponent({
     getFieldMessage(state.errorMap.onChange, childrenPath),
   )
 
+  const newChildPath = queryPaths.child(path, children.length)
+
   return (
     <div
+      // Names the group, so the controls inside are announced with it: every
+      // group has its own "Add condition" and every row its own "Attribute".
+      role="group"
+      aria-label={parentPath ? `Group ${index + 1}` : 'Conditions'}
       className={cn(
         'min-w-0 flex-1 space-y-2 rounded-lg border border-l-4 border-border bg-muted/40 p-2.5',
         DEPTH_ACCENTS[depth % DEPTH_ACCENTS.length],
@@ -83,17 +96,22 @@ function QueryGroupEditorComponent({
           )}
         </form.AppField>
         <form.AppField name={queryPaths.property(path, 'not')}>
-          {(field) => (
-            <field.ToggleField label="Negate this group" text="Not" />
-          )}
+          {(field) => <field.ToggleField text="Not" hint="Negate this group" />}
         </form.AppField>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => form.pushFieldValue(childrenPath, createCondition())}
+            aria-label="Add condition"
+            data-add=""
+            onClick={() => {
+              form.pushFieldValue(childrenPath, createCondition())
+              // The button is at the top of the group and the new row at
+              // its end, possibly off screen.
+              focusAddedField(queryPaths.property(newChildPath, 'field'))
+            }}
           >
             <Plus aria-hidden="true" />
             Condition
@@ -102,27 +120,36 @@ function QueryGroupEditorComponent({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => form.pushFieldValue(childrenPath, createGroup())}
+            aria-label="Add group"
+            onClick={() => {
+              form.pushFieldValue(childrenPath, createGroup())
+              // A new group starts with one empty condition.
+              focusAddedField(
+                queryPaths.property(queryPaths.child(newChildPath, 0), 'field'),
+              )
+            }}
           >
             <Plus aria-hidden="true" />
             Group
           </Button>
           {parentPath ? (
-            <Button
-              type="button"
-              variant="ghost"
+            <RemoveButton
+              label="Remove group"
               size="icon-sm"
-              aria-label="Remove group"
-              title="Remove group"
-              onClick={() =>
-                void form.removeFieldValue(
-                  queryPaths.children(parentPath),
-                  index,
-                )
-              }
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
+              onClick={(event) => {
+                // A group can hold a whole subtree, and there is no undo.
+                if (
+                  children.length > 1 &&
+                  !window.confirm(
+                    `Remove this group and the ${children.length} items in it?`,
+                  )
+                ) {
+                  return
+                }
+                keepFocusAfterRemoval(event.currentTarget)
+                removeArrayItem(form, queryPaths.children(parentPath), index)
+              }}
+            />
           ) : null}
         </div>
       </div>
@@ -140,7 +167,8 @@ function QueryGroupEditorComponent({
             >
               <span
                 aria-hidden="true"
-                className="mt-2.5 w-7 shrink-0 text-right text-[11px] leading-none font-semibold tracking-wide text-muted-foreground uppercase"
+                // Level with the middle of a condition row's inputs.
+                className="mt-4 w-7 shrink-0 text-right text-xs leading-none font-semibold tracking-wide text-muted-foreground uppercase"
               >
                 {childIndex === 0 ? '' : combinator}
               </span>
@@ -204,7 +232,8 @@ function EmptyGroupDropZone({
       id={domId}
       tabIndex={-1}
       className={cn(
-        'rounded-lg border border-dashed px-3 py-4 text-center text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'rounded-lg border border-dashed px-3 py-4 text-center text-xs',
+        FOCUS_RING,
         error
           ? 'border-destructive/60 text-destructive'
           : 'border-border text-muted-foreground',
