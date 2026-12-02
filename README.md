@@ -1,5 +1,7 @@
 # Frontend Test 2026 🚀
 
+> **คำตอบของผู้สมัคร:** โค้ดอยู่ที่ `src/pages/code-challenge/feature-flag-form/your-codes/` การตีความโจทย์ การตัดสินใจ และข้อจำกัดอยู่ใน [NOTES.md](NOTES.md) ติดตั้งด้วย `pnpm install`
+
 > Frontend Developer Challenge
 
 ยินดีต้อนรับสู่ **Frontend Test 2026**! โปรเจกต์นี้เป็นข้อสอบสำหรับการคัดเลือก Frontend Developer ซึ่งจะจำลองการพัฒนาแอปพลิเคชันจริงโดยเน้นเรื่อง Architecture, State Management, Validation และการทำ User Interface
