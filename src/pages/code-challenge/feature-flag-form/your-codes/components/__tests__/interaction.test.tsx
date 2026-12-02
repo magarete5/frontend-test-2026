@@ -111,7 +111,9 @@ describe('focus after removing', () => {
     fireEvent.click(button('Remove condition'))
     await nextFrame()
 
-    expect(screen.queryByRole('button', { name: 'Remove condition' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Remove condition' }),
+    ).toBeNull()
     expect(document.activeElement).toBe(button('Add condition'))
   })
 
@@ -145,7 +147,9 @@ describe('removing work asks first', () => {
     const group = screen.getByRole('group', { name: 'Group 2' })
 
     // A second condition makes the group worth a question.
-    fireEvent.click(within(group).getByRole('button', { name: 'Add condition' }))
+    fireEvent.click(
+      within(group).getByRole('button', { name: 'Add condition' }),
+    )
     await nextFrame()
     confirm.mockReturnValue(false)
     fireEvent.click(within(group).getByRole('button', { name: 'Remove group' }))

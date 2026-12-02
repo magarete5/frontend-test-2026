@@ -34,6 +34,11 @@ function isErrorMap(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+/** Names of the fields that have a problem. */
+export function getIssueNames(errorMap: unknown): string[] {
+  return isErrorMap(errorMap) ? Object.keys(errorMap) : []
+}
+
 /** How many problems the form has, without describing them. */
 export function countIssues(errorMap: unknown): number {
   if (!isErrorMap(errorMap)) return 0
@@ -45,8 +50,7 @@ export function countIssues(errorMap: unknown): number {
 
 /** Indexes of the flags that have a problem, in ascending order. */
 export function getInvalidFlagIndexes(errorMap: unknown): number[] {
-  if (!isErrorMap(errorMap)) return []
-  return [...new Set(Object.keys(errorMap).map(getFlagIndex))].sort(
+  return [...new Set(getIssueNames(errorMap).map(getFlagIndex))].sort(
     (a, b) => a - b,
   )
 }
@@ -104,7 +108,8 @@ function describeServe(path: string): string {
 function describeRule(path: string): string {
   if (path === 'name') return 'Rule name'
   if (path === 'percentage') return 'Percentage'
-  if (path.startsWith('serve.')) return describeServe(path.slice(6))
+  if (path.startsWith('serve.'))
+    return describeServe(path.slice('serve.'.length))
 
   // Inside the condition tree: collect the position at every level.
   const positions = [...path.matchAll(/children\[(\d+)\]/g)].map(
@@ -139,7 +144,7 @@ function describeFieldName(name: string): string {
   }
 
   if (path.startsWith('defaultRule.')) {
-    return `Default rule › ${describeServe(path.slice(12))}`
+    return `Default rule › ${describeServe(path.slice('defaultRule.'.length))}`
   }
 
   const rule = /^targeting\[(\d+)\]\.(.+)$/.exec(path)

@@ -2,8 +2,7 @@ import { memo } from 'react'
 
 import { Badge } from '#/components/ui/badge'
 
-import { removeArrayItem } from '../../form/array-actions'
-import { keepFocusAfterRemoval } from '../../form/field-feedback'
+import { removeRow } from '../../form/array-actions'
 import { getQueryGroup, queryPaths } from '../../form/query-paths'
 import { servePaths } from '../../form/serve-paths'
 import { serializeQuery } from '../../model/query-serializer'
@@ -15,15 +14,16 @@ import { ServeEditor } from './serve-editor'
 
 interface TargetingRuleCardProps extends FlagSectionProps {
   /** Position of the rule within the flag. */
-  index: number
+  ruleIndex: number
 }
 
 function TargetingRuleCardComponent({
   form,
   flagIndex,
-  index,
+  ruleIndex,
 }: TargetingRuleCardProps) {
-  const position = index + 1
+  const rulesName = `flags[${flagIndex}].targeting` as const
+  const position = ruleIndex + 1
 
   return (
     <article
@@ -42,7 +42,7 @@ function TargetingRuleCardComponent({
           <span aria-hidden="true">#{position}</span>
           <span className="sr-only">Position {position}</span>
         </Badge>
-        <form.AppField name={`flags[${flagIndex}].targeting[${index}].name`}>
+        <form.AppField name={`${rulesName}[${ruleIndex}].name`}>
           {(field) => (
             <field.TextField
               label={`Rule ${position} name`}
@@ -56,26 +56,25 @@ function TargetingRuleCardComponent({
           label={`Remove rule ${position}`}
           title="Remove rule"
           onClick={(event) => {
-            // A rule holds a condition tree and a rollout; there is no undo.
-            if (!window.confirm(`Remove rule ${position} and its conditions?`))
-              return
-            keepFocusAfterRemoval(event.currentTarget)
-            removeArrayItem(form, `flags[${flagIndex}].targeting`, index)
+            // A rule holds a condition tree and a rollout, and there is no undo.
+            if (window.confirm(`Remove rule ${position} and its conditions?`)) {
+              removeRow(form, rulesName, ruleIndex, event.currentTarget)
+            }
           }}
         />
       </header>
 
       <div className="space-y-3 p-3">
         <RuleStepLabel>If the user matches</RuleStepLabel>
-        <QueryBuilder form={form} flagIndex={flagIndex} ruleIndex={index} />
-        <QueryPreview form={form} flagIndex={flagIndex} index={index} />
+        <QueryBuilder form={form} flagIndex={flagIndex} ruleIndex={ruleIndex} />
+        <QueryPreview form={form} flagIndex={flagIndex} ruleIndex={ruleIndex} />
 
         <RuleStepLabel>Then serve</RuleStepLabel>
         <ServeEditor
           form={form}
           flagIndex={flagIndex}
-          path={servePaths.rule(flagIndex, index)}
-          shareName={servePaths.ruleShare(flagIndex, index)}
+          path={servePaths.rule(flagIndex, ruleIndex)}
+          shareName={servePaths.ruleShare(flagIndex, ruleIndex)}
           hideLabel
         />
       </div>
@@ -95,13 +94,13 @@ function RuleStepLabel({ children }: { children: string }) {
 }
 
 /** The query string this rule produces, updated as the tree changes. */
-function QueryPreview({ form, flagIndex, index }: TargetingRuleCardProps) {
+function QueryPreview({ form, flagIndex, ruleIndex }: TargetingRuleCardProps) {
   return (
     <form.Subscribe
       selector={(state) => {
         const root = getQueryGroup(
           state.values,
-          queryPaths.rule(flagIndex, index),
+          queryPaths.rule(flagIndex, ruleIndex),
         )
         return root ? serializeQuery(root) : ''
       }}

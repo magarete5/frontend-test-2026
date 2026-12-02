@@ -9,17 +9,16 @@ import { getFieldMessage } from '../../form/form-issues'
 import { getServe } from '../../form/serve-paths'
 import type { ServePath } from '../../form/serve-paths'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
-import {
-  useVariationIds,
-  useVariationLabel,
-} from '../../form/use-variation-options'
+import { useVariationIds, useVariationLabel } from '../../form/use-flag-lists'
 import { summarizeShares } from '../../model/percentage'
 import type { ServePartProps } from './serve-editor'
 import { VariationDot } from './variation-dot'
 
 /** One percentage per variation, with a running total. */
-export function PercentageRollout({ form, flagIndex, path }: ServePartProps) {
+export function PercentageRollout(part: ServePartProps) {
+  const { form, flagIndex, path } = part
   const variationIds = useVariationIds(form, flagIndex)
+  const percentagesName = `${path}.percentages` as const
 
   return (
     <div className="space-y-2">
@@ -32,22 +31,25 @@ export function PercentageRollout({ form, flagIndex, path }: ServePartProps) {
       <div
         role="group"
         aria-label="Percentage per variation"
-        aria-describedby={fieldDomId(`${path}.percentages`)}
+        aria-describedby={fieldDomId(percentagesName)}
       >
         <ul className="space-y-2">
           {variationIds.map((variationId, index) => (
             <PercentageRow
               key={variationId}
-              form={form}
-              flagIndex={flagIndex}
-              path={path}
+              {...part}
               variationId={variationId}
               index={index}
             />
           ))}
         </ul>
       </div>
-      <RolloutTotal form={form} path={path} variationIds={variationIds} />
+      <RolloutTotal
+        form={form}
+        path={path}
+        name={percentagesName}
+        variationIds={variationIds}
+      />
     </div>
   )
 }
@@ -74,19 +76,14 @@ function PercentageRow({
         {label}
       </span>
       <form.AppField name={`${path}.percentages.${variationId}`}>
-        {(share) => (
+        {(field) => (
           // A variation added after the rollout was set up has no percentage
           // yet. That is said at once, on a field the user has not visited:
           // otherwise the new variation would be served to nobody, silently.
-          <share.NumberField
+          <field.PercentageField
             label={`Percentage for ${label}`}
             hideLabel
             showMessage="always"
-            suffix="%"
-            min={0}
-            max={100}
-            step={1}
-            className="w-28"
           />
         )}
       </form.AppField>
@@ -97,12 +94,13 @@ function PercentageRow({
 interface RolloutTotalProps {
   form: FeatureFlagForm
   path: ServePath
+  /** Name of the percentages as a whole: where their shared problem is. */
+  name: string
   variationIds: readonly string[]
 }
 
 /** Live sum of the percentages, so reaching 100% takes no mental arithmetic. */
-function RolloutTotal({ form, path, variationIds }: RolloutTotalProps) {
-  const percentagesName = `${path}.percentages` as const
+function RolloutTotal({ form, path, name, variationIds }: RolloutTotalProps) {
   // A string compares by value, so the line re-renders when its text changes.
   const status = useStore(form.store, (state) => {
     const summary = summarizeShares(
@@ -111,15 +109,16 @@ function RolloutTotal({ form, path, variationIds }: RolloutTotalProps) {
     )
     if (summary.isComplete) return ''
     return (
-      getFieldMessage(state.errorMap.onChange, percentagesName) ??
+      getFieldMessage(state.errorMap.onChange, name) ??
       `Total ${summary.total}%. Enter a percentage for every variation.`
     )
   })
   const isComplete = status === ''
+  const Icon = isComplete ? CircleCheck : CircleAlert
 
   return (
     <p
-      id={fieldDomId(percentagesName)}
+      id={fieldDomId(name)}
       tabIndex={-1}
       className={cn(
         'flex items-center gap-1.5 rounded-sm text-xs',
@@ -127,11 +126,7 @@ function RolloutTotal({ form, path, variationIds }: RolloutTotalProps) {
         isComplete ? 'text-muted-foreground' : 'text-destructive',
       )}
     >
-      {isComplete ? (
-        <CircleCheck aria-hidden="true" className="size-3.5 shrink-0" />
-      ) : (
-        <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-      )}
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       {isComplete ? 'Total 100%' : status}
     </p>
   )

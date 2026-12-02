@@ -106,30 +106,23 @@ const conditionSchema = z
   })
   .superRefine((condition, ctx) => {
     const operand = getOperandKind(condition.operator)
-    if (operand === 'single' && condition.value.trim() === '') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['value'],
-        message: 'Enter a value to compare with',
-      })
-    }
-    if (operand === 'list' && parseList(condition.value).length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['value'],
-        message: 'Enter one or more values separated by commas',
-      })
-    }
-
     if (operand === 'none') return
+
+    const report = (message: string) =>
+      ctx.addIssue({ code: 'custom', path: ['value'], message })
     const isList = operand === 'list'
     const values = isList ? parseList(condition.value) : [condition.value]
+
+    if (isList && values.length === 0) {
+      report('Enter one or more values separated by commas')
+    }
+    if (!isList && condition.value.trim() === '') {
+      report('Enter a value to compare with')
+    }
     const problem = values
       .map((value) => literalProblem(value, isList))
       .find(Boolean)
-    if (problem) {
-      ctx.addIssue({ code: 'custom', path: ['value'], message: problem })
-    }
+    if (problem) report(problem)
   })
 
 /**
@@ -200,11 +193,12 @@ function checkRolloutStep(
   }
   const problem = percentageProblem(step.percentage)
   if (problem) report([...path, 'percentage'], problem)
+  const datePath = [...path, 'date']
   if (step.date.trim() === '') {
-    report([...path, 'date'], 'Choose a date and time')
+    report(datePath, 'Choose a date and time')
   } else if (!parseLocalDateTime(step.date)) {
     report(
-      [...path, 'date'],
+      datePath,
       'This date is not valid. Choose a date with a four-digit year.',
     )
   }
@@ -261,14 +255,15 @@ function checkServe(
         !percentageProblem(initial.percentage) &&
         !percentageProblem(end.percentage)
       ) {
+        const endPath = [...path, 'progressive', 'end', 'percentage']
         if (end.percentage < initial.percentage) {
           report(
-            [...path, 'progressive', 'end', 'percentage'],
+            endPath,
             `The rollout cannot end below where it starts. Enter ${initial.percentage} or more.`,
           )
         } else if (end.percentage === 0) {
           report(
-            [...path, 'progressive', 'end', 'percentage'],
+            endPath,
             'The rollout must end above 0%. Enter a higher percentage.',
           )
         }
@@ -354,7 +349,9 @@ export const featureFlagSchema = z
       }
     })
 
-    const variationIds = new Set(flag.variations.map((v) => v.id))
+    const variationIds = new Set(
+      flag.variations.map((variation) => variation.id),
+    )
     reportDuplicates(
       flag.targeting.map((rule) => rule.name.trim()),
       (index, name) =>
@@ -387,11 +384,12 @@ export const featureFlagSchema = z
 
     flag.metadata.forEach((entry, index) => {
       const key = entry.key.trim()
+      const keyPath = ['metadata', index, 'key']
       if (key === '') {
-        report(['metadata', index, 'key'], 'Enter a key, e.g. owner')
+        report(keyPath, 'Enter a key, e.g. owner')
       } else if (key === DESCRIPTION_METADATA_KEY) {
         report(
-          ['metadata', index, 'key'],
+          keyPath,
           'This key is reserved. Use the Description field instead.',
         )
       }

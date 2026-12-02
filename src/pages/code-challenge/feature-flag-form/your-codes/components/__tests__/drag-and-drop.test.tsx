@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FeatureFlagEditor } from '../feature-flag-editor'
+import { dragWithKeyboard, stubListLayout, type } from './helpers'
 import { resolveDropTarget } from '../query-builder/query-drop'
 
 vi.mock('../preview/monaco-viewer', () => ({
@@ -17,55 +18,11 @@ vi.mock('../preview/monaco-viewer', () => ({
 // have. Those decisions are covered without a DOM, by the `resolveDropTarget`
 // tests below and the `moveNode` tests in the model.
 
-const ROW_HEIGHT = 40
-
-/**
- * jsdom has no layout: every element measures 0x0 at 0,0, so dnd-kit cannot
- * tell which item is below which. This gives every list item a row, in
- * document order; an item that contains other items spans their rows.
- */
-function stubListLayout() {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-    function (this: Element) {
-      const rect = (top: number, height: number) => ({
-        x: 0,
-        y: top,
-        top,
-        left: 0,
-        width: 400,
-        height,
-        right: 400,
-        bottom: top + height,
-        toJSON: () => ({}),
-      })
-      const item = this.closest('li')
-      if (!item) return rect(0, 768)
-      const rows = Array.from(document.querySelectorAll('li')).filter(
-        (li) => !li.querySelector('li'),
-      )
-      const own = rows.filter((row) => item.contains(row))
-      return rect(rows.indexOf(own[0]) * ROW_HEIGHT, own.length * ROW_HEIGHT)
-    },
-  )
-}
-
 /** The keyboard sensor starts listening for arrow keys on the next timer tick. */
 async function nextTick() {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
-}
-
-async function dragWithKeyboard(handle: HTMLElement, keys: string[]) {
-  handle.focus()
-  fireEvent.keyDown(handle, { code: 'Space' })
-  await nextTick()
-  for (const code of keys) {
-    fireEvent.keyDown(handle, { code })
-    await nextTick()
-  }
-  fireEvent.keyDown(handle, { code: 'Space' })
-  await nextTick()
 }
 
 async function readFlag(): Promise<{
@@ -76,10 +33,6 @@ async function readFlag(): Promise<{
     flags: Record<string, { targeting: { query: string; name?: string }[] }>
   }
   return file.flags['my-new-feature']
-}
-
-function type(element: HTMLElement, value: string) {
-  fireEvent.change(element, { target: { value } })
 }
 
 beforeEach(() => {

@@ -3,6 +3,7 @@ import { useStore } from '@tanstack/react-form'
 import { useFieldContext } from './form-context'
 import { getFieldMessage } from './form-issues'
 import { useIsRevealed } from './revealed-fields'
+import type { FeatureFlagForm } from './use-feature-flag-form'
 
 /** DOM id of a field's control, derived from its name so anything can focus it. */
 export function fieldDomId(name: string): string {
@@ -57,23 +58,32 @@ export function keepFocusAfterRemoval(button: HTMLElement) {
 }
 
 /**
- * What a field should currently tell the user.
- *
- * The schema validates the whole form on every change, so an untouched field
- * can already have a problem. It is only shown once the user has interacted
- * with that field or asked for the problems to be listed (see
- * `revealed-fields.ts`), which keeps a fresh form and a freshly added row
- * quiet.
- *
- * The selector returns a string, so a field re-renders when its own message
- * changes and not whenever validation runs.
+ * The problem of one field, for the controls that are not field components
+ * and show it as soon as it exists. A string compares by value, so the
+ * caller re-renders when the message changes, not whenever validation runs.
  */
-export function useFieldFeedback(always = false) {
+export function useFieldMessage(
+  form: Pick<FeatureFlagForm, 'store'>,
+  name: string,
+): string | undefined {
+  return useStore(form.store, (state) =>
+    getFieldMessage(state.errorMap.onChange, name),
+  )
+}
+
+/**
+ * What a field component should currently tell the user: its problem, once
+ * the field was touched or a check listed it (see `revealed-fields.ts` for
+ * why not sooner). `always` skips that wait.
+ */
+export function useFieldFeedback(always: boolean) {
   const field = useFieldContext<unknown>()
   const { name } = field
   const isRevealed = useIsRevealed(field.form, name)
   const isShown = always || isRevealed || field.state.meta.isTouched
 
+  // The check is inside the selector: a hidden message that changes must not
+  // re-render the field.
   const message = useStore(field.form.store, (state) =>
     isShown ? getFieldMessage(state.errorMap.onChange, name) : undefined,
   )

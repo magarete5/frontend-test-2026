@@ -146,17 +146,14 @@ function buildRule(
   format: FlagFileFormat,
 ): TargetingRuleOutput {
   const name = rule.name.trim()
-  const head = {
-    ...(name ? { name } : {}),
-    query: serializeQuery(rule.query, QUOTE_STYLES[format]),
-  }
-
   const hasShare =
     format === 'assignment' &&
     rule.serve.mode === 'variation' &&
     Number.isFinite(rule.percentage)
+
   return {
-    ...head,
+    ...(name ? { name } : {}),
+    query: serializeQuery(rule.query, QUOTE_STYLES[format]),
     ...(hasShare ? { percentage: rule.percentage } : {}),
     ...buildServe(rule.serve, flag, nameOf),
   }
@@ -209,22 +206,26 @@ export function buildFlag(
   }
 }
 
+/** Every flag of the file, keyed by name. */
+function buildFlags(
+  state: EditorState,
+  format: FlagFileFormat,
+): Record<string, FlagOutput> {
+  return toRecord(
+    state.flags.map((flag) => [flag.name.trim(), buildFlag(flag, format)]),
+  )
+}
+
 /** The file in the assignment's format. */
 export function buildFlagFile(state: EditorState): FlagFileOutput {
-  return {
-    flags: toRecord(
-      state.flags.map((flag) => [flag.name.trim(), buildFlag(flag)]),
-    ),
-  }
+  return { flags: buildFlags(state, 'assignment') }
 }
 
 /** The file as GO Feature Flag loads it: flags keyed by name, no wrapper. */
 export function buildGoffFlagFile(
   state: EditorState,
 ): Record<string, FlagOutput> {
-  return toRecord(
-    state.flags.map((flag) => [flag.name.trim(), buildFlag(flag, 'goff')]),
-  )
+  return buildFlags(state, 'goff')
 }
 
 export function stringifyFlagFile(
@@ -244,13 +245,15 @@ const variationValueSchema = z.union([
   z.array(z.unknown()),
 ])
 
+const percentSchema = z.number().min(0).max(100)
+
 const percentageRolloutSchema = z
-  .record(z.string(), z.number().min(0).max(100))
+  .record(z.string(), percentSchema)
   .describe('Percentage of users per variation. They add up to 100.')
 
 const rolloutStepOutputSchema = z.object({
   variation: z.string(),
-  percentage: z.number().min(0).max(100),
+  percentage: percentSchema,
   date: z.iso.datetime(),
 })
 
@@ -275,7 +278,7 @@ export const flagFileSchema = z.object({
                 .string()
                 .describe("Condition a user must match, e.g. group == 'beta'."),
               percentage: z
-                .union([z.number().min(0).max(100), percentageRolloutSchema])
+                .union([percentSchema, percentageRolloutSchema])
                 .optional()
                 .describe(
                   'A number: share of matching users that get `variation`. An object: percentage rollout across variations.',

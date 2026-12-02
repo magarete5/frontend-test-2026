@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { FeatureFlagEditor } from '../feature-flag-editor'
+import { type } from './helpers'
 
 /**
  * How many components re-render for one keystroke.
@@ -109,10 +110,6 @@ async function settle() {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
   })
-}
-
-function type(element: HTMLElement, value: string) {
-  fireEvent.change(element, { target: { value } })
 }
 
 /** Component updates caused by one action, by component name. */

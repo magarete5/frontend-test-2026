@@ -1,7 +1,6 @@
 import { memo } from 'react'
 
-import { removeArrayItem } from '../../form/array-actions'
-import { keepFocusAfterRemoval } from '../../form/field-feedback'
+import { removeRow } from '../../form/array-actions'
 import { queryPaths } from '../../form/query-paths'
 import type { QueryNodePath } from '../../form/query-paths'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
@@ -99,10 +98,14 @@ function QueryConditionRowComponent({
 
       <RemoveButton
         label="Remove condition"
-        onClick={(event) => {
-          keepFocusAfterRemoval(event.currentTarget)
-          removeArrayItem(form, queryPaths.children(parentPath), index)
-        }}
+        onClick={(event) =>
+          removeRow(
+            form,
+            queryPaths.children(parentPath),
+            index,
+            event.currentTarget,
+          )
+        }
       />
     </div>
   )

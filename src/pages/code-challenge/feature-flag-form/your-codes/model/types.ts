@@ -15,7 +15,8 @@ export type JsonValue =
  * A value a flag can resolve to. `value` is kept as the raw text the user
  * typed and is parsed according to the flag type (see `variation-value.ts`).
  * When the flag type changes, a value that still fits the new type is kept
- * and one that does not is replaced by that type's default.
+ * and one that does not is replaced by that type's default
+ * (`coerceVariationValue`).
  */
 export interface Variation {
   id: string

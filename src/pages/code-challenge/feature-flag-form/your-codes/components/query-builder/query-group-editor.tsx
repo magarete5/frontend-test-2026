@@ -1,20 +1,16 @@
 import { memo } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useStore } from '@tanstack/react-form'
-import { Plus } from 'lucide-react'
 
-import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
-import { removeArrayItem } from '../../form/array-actions'
+import { removeRow } from '../../form/array-actions'
 import {
   fieldDomId,
   focusAddedField,
-  keepFocusAfterRemoval,
+  useFieldMessage,
 } from '../../form/field-feedback'
 import { FOCUS_RING } from '../../form/fields/focus-ring'
-import { getFieldMessage } from '../../form/form-issues'
 import { queryPaths } from '../../form/query-paths'
 import type { QueryNodePath } from '../../form/query-paths'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
@@ -22,6 +18,7 @@ import { useQueryGroup } from '../../form/use-query-group'
 import { createCondition, createGroup } from '../../model/defaults'
 import { COMBINATORS } from '../../model/operators'
 import { DragHandle, SortableItem } from '../dnd/sortable'
+import { AddButton } from '../layout/add-button'
 import { RemoveButton } from '../layout/remove-button'
 import { QueryConditionRow } from './query-condition-row'
 import type { EmptyGroupDropData } from './query-drop'
@@ -66,12 +63,17 @@ function QueryGroupEditorComponent({
   depth,
 }: QueryGroupEditorProps) {
   const { id, combinator, children } = useQueryGroup(form, path)
-  const childrenPath = queryPaths.children(path)
-  const emptyGroupError = useStore(form.store, (state) =>
-    getFieldMessage(state.errorMap.onChange, childrenPath),
-  )
-
+  const childrenName = queryPaths.children(path)
+  const emptyGroupError = useFieldMessage(form, childrenName)
   const newChildPath = queryPaths.child(path, children.length)
+
+  function removeGroup(button: HTMLElement) {
+    if (!parentPath) return
+    // A group can hold a whole subtree, and there is no undo.
+    const question = `Remove this group and the ${children.length} items in it?`
+    if (children.length > 1 && !window.confirm(question)) return
+    removeRow(form, queryPaths.children(parentPath), index, button)
+  }
 
   return (
     <div
@@ -100,55 +102,35 @@ function QueryGroupEditorComponent({
         </form.AppField>
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
+          <AddButton
             aria-label="Add condition"
             data-add=""
             onClick={() => {
-              form.pushFieldValue(childrenPath, createCondition())
+              form.pushFieldValue(childrenName, createCondition())
               // The button is at the top of the group and the new row at
               // its end, possibly off screen.
               focusAddedField(queryPaths.property(newChildPath, 'field'))
             }}
           >
-            <Plus aria-hidden="true" />
             Condition
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
+          </AddButton>
+          <AddButton
             aria-label="Add group"
             onClick={() => {
-              form.pushFieldValue(childrenPath, createGroup())
+              form.pushFieldValue(childrenName, createGroup())
               // A new group starts with one empty condition.
               focusAddedField(
                 queryPaths.property(queryPaths.child(newChildPath, 0), 'field'),
               )
             }}
           >
-            <Plus aria-hidden="true" />
             Group
-          </Button>
+          </AddButton>
           {parentPath ? (
             <RemoveButton
               label="Remove group"
               size="icon-sm"
-              onClick={(event) => {
-                // A group can hold a whole subtree, and there is no undo.
-                if (
-                  children.length > 1 &&
-                  !window.confirm(
-                    `Remove this group and the ${children.length} items in it?`,
-                  )
-                ) {
-                  return
-                }
-                keepFocusAfterRemoval(event.currentTarget)
-                removeArrayItem(form, queryPaths.children(parentPath), index)
-              }}
+              onClick={(event) => removeGroup(event.currentTarget)}
             />
           ) : null}
         </div>
@@ -159,49 +141,49 @@ function QueryGroupEditorComponent({
         strategy={verticalListSortingStrategy}
       >
         <ol className="space-y-2">
-          {children.map((child, childIndex) => (
-            <SortableItem
-              key={child.id}
-              id={child.id}
-              className="flex items-start gap-2"
-            >
-              <span
-                aria-hidden="true"
-                // Level with the middle of a condition row's inputs.
-                className="mt-4 w-7 shrink-0 text-right text-xs leading-none font-semibold tracking-wide text-muted-foreground uppercase"
+          {children.map((child, childIndex) => {
+            // Also the key: a TanStack field is bound to its name, so a node
+            // whose position changes gets fresh fields instead of re-pointing
+            // the old ones at different data.
+            const childPath = queryPaths.child(path, childIndex)
+            const node = {
+              form,
+              path: childPath,
+              parentPath: path,
+              index: childIndex,
+            }
+            return (
+              <SortableItem
+                key={child.id}
+                id={child.id}
+                className="flex items-start gap-2"
               >
-                {childIndex === 0 ? '' : combinator}
-              </span>
-              {/* Keyed by path: a TanStack field is bound to its name, so a
-                  node whose position changes gets fresh fields instead of
-                  re-pointing the old ones at different data. */}
-              {child.kind === 'group' ? (
-                <QueryGroupEditor
-                  key={queryPaths.child(path, childIndex)}
-                  form={form}
-                  path={queryPaths.child(path, childIndex)}
-                  parentPath={path}
-                  index={childIndex}
-                  depth={depth + 1}
-                />
-              ) : (
-                <QueryConditionRow
-                  key={queryPaths.child(path, childIndex)}
-                  form={form}
-                  path={queryPaths.child(path, childIndex)}
-                  parentPath={path}
-                  index={childIndex}
-                />
-              )}
-            </SortableItem>
-          ))}
+                <span
+                  aria-hidden="true"
+                  // Level with the middle of a condition row's inputs.
+                  className="mt-4 w-7 shrink-0 text-right text-xs leading-none font-semibold tracking-wide text-muted-foreground uppercase"
+                >
+                  {childIndex === 0 ? '' : combinator}
+                </span>
+                {child.kind === 'group' ? (
+                  <QueryGroupEditor
+                    key={childPath}
+                    {...node}
+                    depth={depth + 1}
+                  />
+                ) : (
+                  <QueryConditionRow key={childPath} {...node} />
+                )}
+              </SortableItem>
+            )
+          })}
         </ol>
       </SortableContext>
 
       {children.length === 0 ? (
         <EmptyGroupDropZone
           groupId={id}
-          domId={fieldDomId(childrenPath)}
+          domId={fieldDomId(childrenName)}
           error={emptyGroupError}
         />
       ) : null}

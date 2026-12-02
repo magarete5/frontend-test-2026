@@ -63,7 +63,6 @@ export function FlagTabs({ form, activeIndex, onSelect }: FlagTabsProps) {
 
   function removeActiveFlag() {
     const name = tabs.at(activeIndex)?.name || 'this flag'
-    // Removing a flag discards everything in it and cannot be undone.
     if (!window.confirm(`Remove "${name}" and all of its rules?`)) return
 
     removeArrayItem(form, 'flags', activeIndex)

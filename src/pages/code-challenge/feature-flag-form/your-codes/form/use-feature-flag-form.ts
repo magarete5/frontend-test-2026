@@ -8,7 +8,7 @@ import {
 } from './fields/choice-fields'
 import {
   DateTimeField,
-  NumberField,
+  PercentageField,
   TextField,
   TextareaField,
 } from './fields/text-fields'
@@ -23,7 +23,7 @@ const { useAppForm } = createFormHook({
   fieldComponents: {
     TextField,
     TextareaField,
-    NumberField,
+    PercentageField,
     DateTimeField,
     SelectField,
     SwitchField,

@@ -149,6 +149,20 @@ export function NumberField({
   )
 }
 
+/** A whole percentage from 0 to 100, in the compact width every row uses. */
+export function PercentageField(shell: FieldShellProps) {
+  return (
+    <NumberField
+      suffix="%"
+      min={0}
+      max={100}
+      step={1}
+      className="w-28"
+      {...shell}
+    />
+  )
+}
+
 /** A local date and time, stored as the control's own `YYYY-MM-DDTHH:mm`. */
 export function DateTimeField(shell: FieldShellProps) {
   const field = useFieldContext<string>()

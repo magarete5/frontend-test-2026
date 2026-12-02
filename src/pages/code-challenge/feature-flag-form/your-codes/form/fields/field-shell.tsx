@@ -12,35 +12,34 @@ interface ControlProps {
   'aria-describedby': string | undefined
 }
 
-export interface FieldShellProps {
+interface FieldFrameProps {
   label: string
   /** Keeps the label for screen readers only, for compact rows. */
   hideLabel?: boolean
   description?: string
   className?: string
-  /**
-   * `always` shows a problem even on a field the user has not visited. For
-   * problems that are the direct result of something the user just did
-   * elsewhere, e.g. removing the variation this field refers to.
-   */
-  showMessage?: 'when-visited' | 'always'
 }
 
 /**
- * Label, control and message for one field. All field components share it,
- * so labelling, spacing and error presentation stay identical everywhere.
+ * Label, control and message of one control. A problem takes the place of
+ * the description. Every field goes through it, so labelling, spacing and
+ * error presentation are the same everywhere.
  */
-export function FieldShell({
+export function FieldFrame({
+  id,
   label,
   hideLabel = false,
   description,
+  message,
   className,
-  showMessage = 'when-visited',
   children,
-}: FieldShellProps & { children: (control: ControlProps) => ReactNode }) {
-  const { id, message } = useFieldFeedback(showMessage === 'always')
-  const messageId = `${id}-message`
-  const hasMessage = Boolean(message ?? description)
+}: FieldFrameProps & {
+  id: string
+  message: string | undefined
+  children: (control: ControlProps) => ReactNode
+}) {
+  const note = message || description
+  const noteId = `${id}-message`
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
@@ -50,17 +49,37 @@ export function FieldShell({
       {children({
         id,
         'aria-invalid': message ? true : undefined,
-        'aria-describedby': hasMessage ? messageId : undefined,
+        'aria-describedby': note ? noteId : undefined,
       })}
-      {message ? (
-        <p id={messageId} className="text-xs text-destructive">
-          {message}
-        </p>
-      ) : description ? (
-        <p id={messageId} className="text-xs text-muted-foreground">
-          {description}
+      {note ? (
+        <p
+          id={noteId}
+          className={cn(
+            'text-xs',
+            message ? 'text-destructive' : 'text-muted-foreground',
+          )}
+        >
+          {note}
         </p>
       ) : null}
     </div>
   )
+}
+
+export interface FieldShellProps extends FieldFrameProps {
+  /**
+   * `always` shows a problem even on a field the user has not visited. For
+   * problems that are the direct result of something the user just did
+   * elsewhere, e.g. removing the variation this field refers to.
+   */
+  showMessage?: 'when-visited' | 'always'
+}
+
+/** The frame of a field component, fed with the field's own feedback. */
+export function FieldShell({
+  showMessage = 'when-visited',
+  ...frame
+}: FieldShellProps & { children: (control: ControlProps) => ReactNode }) {
+  const feedback = useFieldFeedback(showMessage === 'always')
+  return <FieldFrame {...frame} {...feedback} />
 }

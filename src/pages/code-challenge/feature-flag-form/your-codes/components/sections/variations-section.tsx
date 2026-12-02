@@ -1,28 +1,42 @@
 import { memo } from 'react'
 import { useStore } from '@tanstack/react-form'
-import { Plus } from 'lucide-react'
 
-import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
-import { removeArrayItem } from '../../form/array-actions'
-import {
-  focusAddedField,
-  keepFocusAfterRemoval,
-} from '../../form/field-feedback'
+import { removeRow } from '../../form/array-actions'
+import { focusAddedField } from '../../form/field-feedback'
+import type { Option } from '../../form/fields/choice-fields'
 import { createVariation } from '../../model/defaults'
+import { AddButton } from '../layout/add-button'
 import { ColumnHeaders, TWO_COLUMN_GRID } from '../layout/column-headers'
 import { RemoveButton } from '../layout/remove-button'
 import { SectionCard } from '../layout/section-card'
 import type { FlagSectionProps } from './flag-section-props'
 import { VariationDot } from './variation-dot'
 
-const BOOLEAN_OPTIONS = [
+const BOOLEAN_OPTIONS: Option[] = [
   { value: 'true', label: 'true' },
   { value: 'false', label: 'false' },
 ]
 
 function VariationsSectionComponent({ form, flagIndex }: FlagSectionProps) {
+  const variationsName = `flags[${flagIndex}].variations` as const
+
+  function addVariation() {
+    // Read at click time: the list below only re-renders when it grows or
+    // shrinks, so what it rendered can hold names from before a rename.
+    const variations = form.getFieldValue(variationsName)
+    form.pushFieldValue(
+      variationsName,
+      createVariation(
+        form.getFieldValue(`flags[${flagIndex}].type`),
+        variations.length,
+        variations.map((variation) => variation.name.trim()),
+      ),
+    )
+    focusAddedField(`${variationsName}[${variations.length}].name`)
+  }
+
   return (
     <SectionCard
       title="Variations"
@@ -30,54 +44,27 @@ function VariationsSectionComponent({ form, flagIndex }: FlagSectionProps) {
     >
       {/* Array mode: this subtree re-renders when a variation is added or
           removed, not while one is being edited. */}
-      <form.Field name={`flags[${flagIndex}].variations`} mode="array">
-        {(field) => {
-          const variations = field.state.value
-          return (
-            <>
-              <ColumnHeaders first="Name" second="Value" indent />
-              <ul className="space-y-2">
-                {variations.map((variation, index) => (
-                  <VariationRow
-                    key={variation.id}
-                    form={form}
-                    flagIndex={flagIndex}
-                    index={index}
-                    removable={variations.length > 1}
-                  />
-                ))}
-              </ul>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-add=""
-                onClick={() => {
-                  // Read at click time: this subtree only re-renders when the
-                  // list grows or shrinks, so `variations` above can hold
-                  // names from before a rename.
-                  const current = form.getFieldValue(
-                    `flags[${flagIndex}].variations`,
-                  )
-                  field.pushValue(
-                    createVariation(
-                      form.getFieldValue(`flags[${flagIndex}].type`),
-                      current.length,
-                      current.map((variation) => variation.name.trim()),
-                    ),
-                  )
-                  focusAddedField(
-                    `flags[${flagIndex}].variations[${current.length}].name`,
-                  )
-                }}
-              >
-                <Plus aria-hidden="true" />
-                Add variation
-              </Button>
-            </>
-          )
-        }}
+      <form.Field name={variationsName} mode="array">
+        {(field) => (
+          <>
+            <ColumnHeaders first="Name" second="Value" indent />
+            <ul className="space-y-2">
+              {field.state.value.map((variation, index) => (
+                <VariationRow
+                  key={variation.id}
+                  form={form}
+                  flagIndex={flagIndex}
+                  index={index}
+                  removable={field.state.value.length > 1}
+                />
+              ))}
+            </ul>
+          </>
+        )}
       </form.Field>
+      <AddButton data-add="" onClick={addVariation}>
+        Add variation
+      </AddButton>
     </SectionCard>
   )
 }
@@ -95,13 +82,14 @@ function VariationRowComponent({
   index,
   removable,
 }: VariationRowProps) {
+  const variationsName = `flags[${flagIndex}].variations` as const
   const position = index + 1
 
   return (
     <li className="flex items-start gap-2">
       <VariationDot index={index} />
       <div className={cn('grid min-w-0 flex-1 gap-2', TWO_COLUMN_GRID)}>
-        <form.AppField name={`flags[${flagIndex}].variations[${index}].name`}>
+        <form.AppField name={`${variationsName}[${index}].name`}>
           {(field) => (
             <field.TextField
               label={`Variation ${position} name`}
@@ -119,10 +107,9 @@ function VariationRowComponent({
         disabledReason={
           removable ? undefined : 'A flag needs at least one variation'
         }
-        onClick={(event) => {
-          keepFocusAfterRemoval(event.currentTarget)
-          removeArrayItem(form, `flags[${flagIndex}].variations`, index)
-        }}
+        onClick={(event) =>
+          removeRow(form, variationsName, index, event.currentTarget)
+        }
       />
     </li>
   )

@@ -25,8 +25,9 @@ import type { EditorFormValues } from '../../model/types'
 
 const MonacoViewer = lazy(() => import('./monaco-viewer'))
 
+/** The flag formats are keyed by the model's name for them. */
 const DOCUMENTS = {
-  output: {
+  assignment: {
     label: 'flags.json',
     path: 'flags.json',
     hint: 'The flag file, in the format of the assignment (expected.json).',
@@ -47,14 +48,9 @@ type DocumentId = keyof typeof DOCUMENTS
 const DOCUMENT_IDS = Object.keys(DOCUMENTS) as DocumentId[]
 
 function getDocument(id: DocumentId, values: EditorFormValues): string {
-  switch (id) {
-    case 'schema':
-      return getFlagFileJsonSchema()
-    case 'goff':
-      return stringifyFlagFile(toEditorState(values), 'goff')
-    case 'output':
-      return stringifyFlagFile(toEditorState(values))
-  }
+  return id === 'schema'
+    ? getFlagFileJsonSchema()
+    : stringifyFlagFile(toEditorState(values), id)
 }
 
 /**
@@ -63,7 +59,7 @@ function getDocument(id: DocumentId, values: EditorFormValues): string {
  * the flag file follows.
  */
 function JsonPreviewComponent({ form }: { form: FeatureFlagForm }) {
-  const [documentId, setDocumentId] = useState<DocumentId>('output')
+  const [documentId, setDocumentId] = useState<DocumentId>('assignment')
 
   return (
     <section
@@ -149,8 +145,10 @@ function DocumentNote({
         <span className="text-amber-700 dark:text-amber-300">
           {' '}
           {droppedPercentages === 1
-            ? '1 rule serves its variation to a percentage of matching users. GO Feature Flag has no such setting, so it is left out: use a percentage rollout instead.'
-            : `${droppedPercentages} rules serve their variation to a percentage of matching users. GO Feature Flag has no such setting, so it is left out: use a percentage rollout instead.`}
+            ? '1 rule serves its variation'
+            : `${droppedPercentages} rules serve their variation`}{' '}
+          to a percentage of matching users. GO Feature Flag has no such
+          setting, so it is left out: use a percentage rollout instead.
         </span>
       ) : null}
     </p>
@@ -206,9 +204,7 @@ function useIssueCount(form: FeatureFlagForm): number {
 /** What the last export did, shown for a moment next to the buttons. */
 type ExportFeedback = 'idle' | 'copied' | 'failed' | 'downloaded'
 
-const COPY_FAILED = 'Could not copy. Select the text and copy it by hand.'
 const FEEDBACK_MS = 2500
-const DONE_ICON = 'text-emerald-600 dark:text-emerald-400'
 
 interface ExportButtonsProps {
   form: FeatureFlagForm
@@ -224,10 +220,15 @@ function ExportButtons({ form, documentId }: ExportButtonsProps) {
   const resetTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(resetTimer.current), [])
 
-  const hasProblems = useIssueCount(form) > 0
-  const blocked = documentId !== 'schema' && hasProblems
-  const blockedHint = 'Fix the problems before exporting the flag file'
+  const isBlocked = useIssueCount(form) > 0 && documentId !== 'schema'
   const fileName = DOCUMENTS[documentId].path
+  const copyLabel = 'Copy to clipboard'
+  const messages: Record<ExportFeedback, string> = {
+    idle: '',
+    copied: 'Copied',
+    downloaded: `Downloaded ${fileName}`,
+    failed: 'Could not copy. Select the text and copy it by hand.',
+  }
 
   // Read on demand, so nothing here re-renders while the user types.
   const currentDocument = () => getDocument(documentId, form.state.values)
@@ -264,15 +265,6 @@ function ExportButtons({ form, documentId }: ExportButtonsProps) {
     show('downloaded')
   }
 
-  const message =
-    feedback === 'copied'
-      ? 'Copied'
-      : feedback === 'downloaded'
-        ? `Downloaded ${fileName}`
-        : feedback === 'failed'
-          ? COPY_FAILED
-          : ''
-
   return (
     <>
       {/* One status line: read out when an export succeeds, and printed on a
@@ -285,40 +277,48 @@ function ExportButtons({ form, documentId }: ExportButtonsProps) {
             : 'sr-only'
         }
       >
-        {message}
+        {messages[feedback]}
       </span>
       {/* Disabled buttons ignore the pointer, so the wrapper carries the
           reason they are disabled. */}
       <div
-        title={blocked ? blockedHint : undefined}
+        title={
+          isBlocked
+            ? 'Fix the problems before exporting the flag file'
+            : undefined
+        }
         className={cn(
           'ml-auto flex items-center gap-1',
-          blocked && 'cursor-not-allowed',
+          isBlocked && 'cursor-not-allowed',
         )}
       >
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          disabled={blocked}
-          aria-label="Copy to clipboard"
-          title={blocked ? undefined : 'Copy to clipboard'}
+          disabled={isBlocked}
+          aria-label={copyLabel}
+          title={isBlocked ? undefined : copyLabel}
           onClick={() => void copy()}
         >
           {feedback === 'copied' ? (
-            <Check aria-hidden="true" className={DONE_ICON} />
+            <Check
+              aria-hidden="true"
+              className="text-emerald-600 dark:text-emerald-400"
+            />
           ) : feedback === 'failed' ? (
             <CircleAlert aria-hidden="true" className="text-destructive" />
           ) : (
             <Copy aria-hidden="true" />
           )}
         </Button>
-        {/* The filled button of the editor: the file is what it is for. */}
+        {/* The one filled button of the editor: what the form produces is
+            this file. */}
         <Button
           type="button"
           size="sm"
-          disabled={blocked}
-          title={blocked ? undefined : `Download ${fileName}`}
+          disabled={isBlocked}
+          title={isBlocked ? undefined : `Download ${fileName}`}
           onClick={download}
           className="hover:bg-primary/90"
         >

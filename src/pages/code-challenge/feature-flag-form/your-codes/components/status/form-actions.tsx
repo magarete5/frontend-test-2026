@@ -41,8 +41,7 @@ export function FormActions({
             </span>
           ) : null}
         </p>
-        {/* Outline: what the form produces is the file, so the one filled
-            button of the editor is Download, in the preview. */}
+        {/* Outline: the filled button is Download, in the preview. */}
         <Button type="submit" variant="outline">
           Validate file
         </Button>

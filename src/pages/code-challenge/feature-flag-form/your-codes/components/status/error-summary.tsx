@@ -46,7 +46,7 @@ export function ErrorSummary({ form, ref, onSelect }: ErrorSummaryProps) {
       ? state.values.flags.map((flag) => flag.name.trim()).join('\n')
       : '',
   )
-  if (issues.length === 0) return null
+  if (!hasIssues) return null
 
   const flagNames = flagNamesKey.split('\n')
   const describe = (issue: FormIssue) => {
@@ -74,9 +74,8 @@ export function ErrorSummary({ form, ref, onSelect }: ErrorSummaryProps) {
           aria-hidden="true"
           className="size-4 shrink-0 text-destructive"
         />
-        {issues.length === 1
-          ? 'Fix 1 problem before the flag file can be used'
-          : `Fix ${issues.length} problems before the flag file can be used`}
+        Fix {issues.length === 1 ? '1 problem' : `${issues.length} problems`}{' '}
+        before the flag file can be used
       </h2>
       <ul className="mt-3 space-y-1.5 text-sm">
         {issues.map((issue) => (

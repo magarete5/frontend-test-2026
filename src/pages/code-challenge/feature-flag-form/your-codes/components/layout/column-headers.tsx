@@ -18,7 +18,6 @@ interface ColumnHeadersProps {
  * inputs carry their own labels for assistive technology; these headings are
  * for sighted users, who would otherwise lose track of which column is which
  * once the placeholders are replaced by typed text.
- *
  */
 export function ColumnHeaders({
   first,

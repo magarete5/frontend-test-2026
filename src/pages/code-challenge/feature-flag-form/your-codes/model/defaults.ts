@@ -24,37 +24,35 @@ function createId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${random}`
 }
 
-/** A name that is not in `taken`: `base`, then `base-2`, `base-3`, ... */
-function uniqueName(base: string, taken: readonly string[]): string {
-  if (!taken.includes(base)) return base
-  let suffix = 2
-  while (taken.includes(`${base}-${suffix}`)) suffix += 1
-  return `${base}-${suffix}`
+/** The first of `nameAt(start)`, `nameAt(start + 1)`, ... that is not taken. */
+function firstFreeName(
+  taken: readonly string[],
+  nameAt: (number: number) => string,
+  start = 1,
+): string {
+  let number = start
+  while (taken.includes(nameAt(number))) number += 1
+  return nameAt(number)
 }
 
-export function createCondition(
-  overrides: Partial<Omit<QueryCondition, 'kind'>> = {},
-): QueryCondition {
+export function createCondition(): QueryCondition {
   return {
     id: createId('condition'),
     kind: 'condition',
     field: '',
     operator: 'eq',
     value: '',
-    ...overrides,
   }
 }
 
-export function createGroup(
-  overrides: Partial<Omit<QueryGroup, 'kind'>> = {},
-): QueryGroup {
+/** A new group starts with one empty condition. */
+export function createGroup(): QueryGroup {
   return {
     id: createId('group'),
     kind: 'group',
     combinator: 'and',
     not: false,
     children: [createCondition()],
-    ...overrides,
   }
 }
 
@@ -64,12 +62,9 @@ export function createVariation(
   index: number,
   takenNames: readonly string[] = [],
 ): Variation {
-  let suffix = index + 1
-  while (takenNames.includes(`variation_${suffix}`)) suffix += 1
-
   return {
     id: createId('variation'),
-    name: `variation_${suffix}`,
+    name: firstFreeName(takenNames, (n) => `variation_${n}`, index + 1),
     value: defaultVariationValue(type, index),
   }
 }
@@ -147,12 +142,9 @@ export function createTargetingRule(
   variationIds: readonly string[],
   takenNames: readonly string[] = [],
 ): TargetingRule {
-  let number = takenNames.length + 1
-  while (takenNames.includes(`Rule ${number}`)) number += 1
-
   return {
     id: createId('rule'),
-    name: `Rule ${number}`,
+    name: firstFreeName(takenNames, (n) => `Rule ${n}`, takenNames.length + 1),
     query: createGroup(),
     serve: createServe(variationIds),
     percentage: 100,
@@ -164,13 +156,16 @@ export function createMetadataEntry(): MetadataEntry {
 }
 
 /** A new boolean flag with the usual on/off pair, served `off` by default. */
-export function createFlag(takenNames: readonly string[] = []): FeatureFlag {
+export function createFlag(takenNames: readonly string[]): FeatureFlag {
   const on = { id: createId('variation'), name: 'on', value: 'true' }
   const off = { id: createId('variation'), name: 'off', value: 'false' }
 
   return {
     id: createId('flag'),
-    name: uniqueName('new-flag', takenNames),
+    // new-flag, new-flag-2, new-flag-3, ...
+    name: firstFreeName(takenNames, (n) =>
+      n === 1 ? 'new-flag' : `new-flag-${n}`,
+    ),
     description: '',
     enabled: true,
     trackEvents: true,

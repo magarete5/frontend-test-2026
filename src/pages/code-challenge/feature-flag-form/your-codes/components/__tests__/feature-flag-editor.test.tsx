@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FeatureFlagEditor } from '../feature-flag-editor'
+import { type } from './helpers'
 
 // Monaco needs a real browser. The preview falls back to plain text until the
 // editor has loaded, so the tests read that fallback instead.
@@ -32,10 +33,6 @@ afterEach(() => {
 async function readPreview(): Promise<unknown> {
   const preview = await screen.findByTestId('preview')
   return JSON.parse(preview.textContent)
-}
-
-function type(element: HTMLElement, value: string) {
-  fireEvent.change(element, { target: { value } })
 }
 
 describe('FeatureFlagEditor', () => {

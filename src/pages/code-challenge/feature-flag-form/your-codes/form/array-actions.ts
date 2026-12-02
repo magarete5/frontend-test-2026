@@ -1,3 +1,4 @@
+import { keepFocusAfterRemoval } from './field-feedback'
 import {
   renameAfterMove,
   renameAfterRemoval,
@@ -26,7 +27,6 @@ type ArrayFieldName = Parameters<FeatureFlagForm['removeFieldValue']>[0]
  * problems are shown is renamed with them (see `revealed-fields.ts`).
  */
 
-/** Removes an item from an array field. */
 export function removeArrayItem(
   form: FeatureFlagForm,
   name: ArrayFieldName,
@@ -37,7 +37,20 @@ export function removeArrayItem(
   void form.validate('change')
 }
 
-/** Moves an item of an array field to another position. */
+/**
+ * Removes the row whose remove button was pressed, and keeps focus next to
+ * where it was.
+ */
+export function removeRow(
+  form: FeatureFlagForm,
+  name: ArrayFieldName,
+  index: number,
+  button: HTMLElement,
+) {
+  keepFocusAfterRemoval(button)
+  removeArrayItem(form, name, index)
+}
+
 export function moveArrayItem(
   form: FeatureFlagForm,
   name: ArrayFieldName,

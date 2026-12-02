@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
+import { getIssueNames } from './form-issues'
+
 /**
  * Which problems are shown on their field.
  *
@@ -76,13 +78,8 @@ function renameAll(names: Iterable<string>, rename: FieldRename): Set<string> {
 
 /** Marks every problem the form has right now as checked. */
 export function revealProblems(form: RevealableForm) {
-  const errorMap = form.state.errorMap.onChange
   const store = storeOf(form)
-  store.checked = new Set(
-    typeof errorMap === 'object' && errorMap !== null
-      ? Object.keys(errorMap)
-      : [],
-  )
+  store.checked = new Set(getIssueNames(form.state.errorMap.onChange))
   store.notify()
 }
 

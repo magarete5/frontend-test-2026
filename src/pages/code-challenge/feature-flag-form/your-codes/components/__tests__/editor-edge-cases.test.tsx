@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -11,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FeatureFlagEditor } from '../feature-flag-editor'
+import { dragWithKeyboard, readPreviewText, type } from './helpers'
 
 // Sequences of actions that once produced a wrong file, hid a problem or
 // showed one in the wrong place. Each test is the reproduction of one report.
@@ -38,70 +38,11 @@ interface FlagJson {
   defaultRule: unknown
 }
 
-async function readPreviewText(): Promise<string> {
-  return (await screen.findByTestId('preview')).textContent
-}
-
 async function readFlag(name = 'my-new-feature'): Promise<FlagJson> {
   const file = JSON.parse(await readPreviewText()) as {
     flags: Record<string, FlagJson>
   }
   return file.flags[name]
-}
-
-function type(element: HTMLElement, value: string) {
-  fireEvent.change(element, { target: { value } })
-}
-
-function select(element: HTMLElement, value: string) {
-  fireEvent.change(element, { target: { value } })
-}
-
-const ROW_HEIGHT = 40
-
-/**
- * jsdom has no layout, so dnd-kit cannot tell which item is below which.
- * This gives every list item a row of its own, in document order.
- */
-function stubListLayout() {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-    function (this: Element) {
-      const rect = (top: number, height: number) => ({
-        x: 0,
-        y: top,
-        top,
-        left: 0,
-        width: 400,
-        height,
-        right: 400,
-        bottom: top + height,
-        toJSON: () => ({}),
-      })
-      const item = this.closest('li')
-      if (!item) return rect(0, 768)
-      const rows = Array.from(document.querySelectorAll('li')).filter(
-        (li) => !li.querySelector('li'),
-      )
-      const own = rows.filter((row) => item.contains(row))
-      return rect(rows.indexOf(own[0]) * ROW_HEIGHT, own.length * ROW_HEIGHT)
-    },
-  )
-}
-
-/** A keyboard drag: pick up with Space, move with the arrows, drop with Space. */
-async function dragWithKeyboard(handle: HTMLElement, keys: string[]) {
-  // The keyboard sensor starts listening for arrow keys on the next tick.
-  const nextTick = () =>
-    act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-  stubListLayout()
-  handle.focus()
-  for (const code of ['Space', ...keys, 'Space']) {
-    fireEvent.keyDown(handle, { code })
-    await nextTick()
-  }
 }
 
 /** The Serve select of the default rule; the first one belongs to rule 1. */
@@ -147,16 +88,16 @@ describe('variations', () => {
   it('restores the values when the flag type is switched back', async () => {
     render(<FeatureFlagEditor />)
 
-    select(screen.getByLabelText('Variation 1 value'), 'false')
-    select(screen.getByLabelText('Variation 2 value'), 'true')
-    select(screen.getByLabelText('Flag type'), 'number')
+    type(screen.getByLabelText('Variation 1 value'), 'false')
+    type(screen.getByLabelText('Variation 2 value'), 'true')
+    type(screen.getByLabelText('Flag type'), 'number')
     type(screen.getByLabelText('Variation 1 value'), '10')
     expect((await readFlag()).variations).toEqual({ on: 10, off: 1 })
 
-    select(screen.getByLabelText('Flag type'), 'boolean')
+    type(screen.getByLabelText('Flag type'), 'boolean')
     expect((await readFlag()).variations).toEqual({ on: false, off: true })
 
-    select(screen.getByLabelText('Flag type'), 'number')
+    type(screen.getByLabelText('Flag type'), 'number')
     expect((await readFlag()).variations).toEqual({ on: 10, off: 1 })
   })
 })
@@ -252,14 +193,14 @@ describe('serve', () => {
         .map((option) => option.textContent),
     ).toEqual(['on', 'off', 'A percentage rollout', 'A progressive rollout'])
 
-    select(serve, 'variation:variation_on')
+    type(serve, 'variation:variation_on')
     expect((await readFlag()).defaultRule).toEqual({ variation: 'on' })
   })
 
   it('asks for the percentage of a variation added to a rollout', async () => {
     render(<FeatureFlagEditor />)
 
-    select(defaultRuleServe(), 'percentage')
+    type(defaultRuleServe(), 'percentage')
     type(screen.getByLabelText('Percentage for on'), '70')
     type(screen.getByLabelText('Percentage for off'), '30')
     fireEvent.click(screen.getByRole('button', { name: 'Add variation' }))
@@ -283,11 +224,11 @@ describe('serve', () => {
   it('keeps the percentages when the mode is switched away and back', async () => {
     render(<FeatureFlagEditor />)
 
-    select(defaultRuleServe(), 'percentage')
+    type(defaultRuleServe(), 'percentage')
     type(screen.getByLabelText('Percentage for on'), '70')
     type(screen.getByLabelText('Percentage for off'), '30')
-    select(defaultRuleServe(), 'variation:variation_on')
-    select(defaultRuleServe(), 'percentage')
+    type(defaultRuleServe(), 'variation:variation_on')
+    type(defaultRuleServe(), 'percentage')
 
     expect((await readFlag()).defaultRule).toEqual({
       percentage: { on: 70, off: 30 },
@@ -297,7 +238,7 @@ describe('serve', () => {
   it('does not call an incomplete total fine', () => {
     render(<FeatureFlagEditor />)
 
-    select(defaultRuleServe(), 'percentage')
+    type(defaultRuleServe(), 'percentage')
     type(screen.getByLabelText('Percentage for on'), '150')
 
     // The percentage itself is reported on its field; the total must not
@@ -324,7 +265,7 @@ describe('serve', () => {
   it('says at once when a progressive rollout loses its variation', () => {
     render(<FeatureFlagEditor />)
 
-    select(defaultRuleServe(), 'progressive')
+    type(defaultRuleServe(), 'progressive')
     fireEvent.click(screen.getByRole('button', { name: 'Remove variation 2' }))
 
     // "off" was where the rollout ends. The select was never visited, but
@@ -339,7 +280,7 @@ describe('serve', () => {
   it('rejects a progressive rollout that goes backwards', () => {
     render(<FeatureFlagEditor />)
 
-    select(defaultRuleServe(), 'progressive')
+    type(defaultRuleServe(), 'progressive')
     type(screen.getByLabelText('Start on percentage'), '80')
     type(screen.getByLabelText('End on percentage'), '20')
 
@@ -462,15 +403,15 @@ describe('reset', () => {
   it('forgets the variation values remembered for other flag types', async () => {
     render(<FeatureFlagEditor />)
 
-    select(screen.getByLabelText('Flag type'), 'string')
+    type(screen.getByLabelText('Flag type'), 'string')
     type(screen.getByLabelText('Variation 1 value'), 'hello')
-    select(screen.getByLabelText('Flag type'), 'number')
+    type(screen.getByLabelText('Flag type'), 'number')
     fireEvent.click(screen.getByRole('button', { name: 'Reset to example' }))
 
-    select(screen.getByLabelText('Flag type'), 'string')
+    type(screen.getByLabelText('Flag type'), 'string')
     expect((await readFlag()).variations).toEqual({ on: 'true', off: 'false' })
 
-    select(screen.getByLabelText('Flag type'), 'number')
+    type(screen.getByLabelText('Flag type'), 'number')
     expect((await readFlag()).variations).toEqual({ on: 0, off: 1 })
     expect(screen.getByText('Valid')).toBeTruthy()
   })
@@ -492,7 +433,7 @@ describe('queries', () => {
   it('accepts a pasted list with brackets', async () => {
     render(<FeatureFlagEditor />)
 
-    select(screen.getByLabelText('Operator'), 'in')
+    type(screen.getByLabelText('Operator'), 'in')
     type(screen.getByLabelText('Value'), '["beta", "internal"]')
 
     expect((await readFlag()).targeting?.[0].query).toBe(

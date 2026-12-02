@@ -49,11 +49,8 @@ export function FeatureFlagEditor() {
   )
 
   function reset() {
-    // Resetting discards every flag in the editor and cannot be undone.
-    const confirmed = window.confirm(
-      'Discard all changes and start again from the example?',
-    )
-    if (!confirmed) return
+    const question = 'Discard all changes and start again from the example?'
+    if (!window.confirm(question)) return
 
     form.reset()
     clearRevealed(form)

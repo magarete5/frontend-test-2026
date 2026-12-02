@@ -44,10 +44,11 @@ interface SortablePosition {
   items: unknown[]
 }
 
+/** The part of a drag event's `active` and `over` that is read here. */
+type DragItem = { data: { current?: unknown } } | null
+
 /** Position of a sortable item, as dnd-kit attaches it to drag events. */
-function describePosition(
-  item: { data: { current?: unknown } } | null,
-): string | null {
+function describePosition(item: DragItem): string | null {
   const sortable = (
     item?.data.current as { sortable?: SortablePosition } | undefined
   )?.sortable
@@ -61,7 +62,7 @@ function describePosition(
  * internal ids of the items; these give the position instead.
  */
 export function createAnnouncements(noun: string): Announcements {
-  const at = (item: { data: { current?: unknown } } | null) => {
+  const at = (item: DragItem) => {
     const position = describePosition(item)
     return position ? ` at ${position}` : ''
   }

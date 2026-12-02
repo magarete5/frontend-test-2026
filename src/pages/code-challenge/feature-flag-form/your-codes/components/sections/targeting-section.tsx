@@ -1,20 +1,18 @@
-import { memo, useId, useMemo } from 'react'
+import { memo, useId } from 'react'
 import { DndContext, closestCenter } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useStore } from '@tanstack/react-form'
-import { Plus } from 'lucide-react'
-
-import { Button } from '#/components/ui/button'
 
 import { moveArrayItem } from '../../form/array-actions'
 import { focusAddedField } from '../../form/field-feedback'
+import { useRuleIds } from '../../form/use-flag-lists'
 import { createTargetingRule } from '../../model/defaults'
 import {
   SortableItem,
   createAnnouncements,
   useSortableSensors,
 } from '../dnd/sortable'
+import { AddButton } from '../layout/add-button'
 import { SectionCard } from '../layout/section-card'
 import type { FlagSectionProps } from './flag-section-props'
 import { TargetingRuleCard } from './targeting-rule-card'
@@ -23,18 +21,7 @@ const ANNOUNCEMENTS = createAnnouncements('rule')
 
 function TargetingSectionComponent({ form, flagIndex }: FlagSectionProps) {
   const rulesName = `flags[${flagIndex}].targeting` as const
-
-  // Joined ids compare by value: the list re-renders when rules are added,
-  // removed or reordered, never while a rule is being edited.
-  const ruleIdsKey = useStore(form.store, (state) =>
-    (state.values.flags.at(flagIndex)?.targeting ?? [])
-      .map((rule) => rule.id)
-      .join('|'),
-  )
-  const ruleIds = useMemo(
-    () => (ruleIdsKey === '' ? [] : ruleIdsKey.split('|')),
-    [ruleIdsKey],
-  )
+  const ruleIds = useRuleIds(form, flagIndex)
   const sensors = useSortableSensors()
   const dndId = useId()
 
@@ -89,7 +76,7 @@ function TargetingSectionComponent({ form, flagIndex }: FlagSectionProps) {
                     key={index}
                     form={form}
                     flagIndex={flagIndex}
-                    index={index}
+                    ruleIndex={index}
                   />
                 </SortableItem>
               ))}
@@ -99,16 +86,9 @@ function TargetingSectionComponent({ form, flagIndex }: FlagSectionProps) {
       )}
       {/* Below the list, like the other "Add" buttons: the new rule appears
           right above it. */}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        data-add=""
-        onClick={addRule}
-      >
-        <Plus aria-hidden="true" />
+      <AddButton data-add="" onClick={addRule}>
         Add rule
-      </Button>
+      </AddButton>
     </SectionCard>
   )
 }
