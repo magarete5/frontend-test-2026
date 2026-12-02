@@ -9,5 +9,9 @@ export default defineConfig({
   plugins: [tsconfigPaths({ projects: ['./tsconfig.json'] }), viteReact()],
   test: {
     setupFiles: ['./vitest.setup.ts'],
+    // Rollout dates are entered in local time and written in UTC. A fixed
+    // zone that is not UTC makes those tests mean the same on every machine,
+    // and lets them catch a conversion that is skipped.
+    env: { TZ: 'America/New_York' },
   },
 })
