@@ -31,17 +31,17 @@ const DOCUMENTS = {
   assignment: {
     label: 'flags.json',
     path: 'flags.json',
-    hint: 'The flag file, in the format of the assignment (expected.json).',
+    hint: 'The answer to the assignment: the flag file in the format of expected.json.',
   },
   goff: {
     label: 'GO Feature Flag',
     path: 'flags.goff.json',
-    hint: 'The same flags as GO Feature Flag loads them: no "flags" wrapper and double quotes in queries.',
+    hint: 'Extra: the same flags as GO Feature Flag loads them, with no "flags" wrapper and double quotes in queries.',
   },
   schema: {
     label: 'JSON Schema',
     path: 'flags.schema.json',
-    hint: 'The JSON Schema that flags.json follows.',
+    hint: 'Extra: the JSON Schema that flags.json follows.',
   },
 } as const
 
