@@ -80,41 +80,41 @@ export function AccessPanel() {
         className="min-w-0 space-y-3"
       >
         <legend className="sr-only">Roles</legend>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[34rem] text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col" className="pb-2 font-medium">
-                  Role
+        {/* A table where there is room for one; on a narrow column every
+            role becomes a card with a labelled checkbox per permission. */}
+        <table className="block w-full text-sm @lg:table">
+          <thead className="hidden @lg:table-header-group">
+            <tr className="text-left text-xs text-muted-foreground">
+              <th scope="col" className="pb-2 font-medium">
+                Role
+              </th>
+              {PERMISSIONS.map((permission) => (
+                <th
+                  key={permission.id}
+                  scope="col"
+                  title={permission.description}
+                  className="px-2 pb-2 text-center font-medium"
+                >
+                  {permission.label}
                 </th>
-                {PERMISSIONS.map((permission) => (
-                  <th
-                    key={permission.id}
-                    scope="col"
-                    title={permission.description}
-                    className="px-2 pb-2 text-center font-medium"
-                  >
-                    {permission.label}
-                  </th>
-                ))}
-                <th scope="col" className="pb-2">
-                  <span className="sr-only">Remove</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {roles.map((role, index) => (
-                <RoleRow
-                  key={role.id}
-                  role={role}
-                  position={index + 1}
-                  problem={problems[role.id]}
-                  keepsManageRoles={isLastManager(roles, role.id)}
-                />
               ))}
-            </tbody>
-          </table>
-        </div>
+              <th scope="col" className="pb-2">
+                <span className="sr-only">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="block space-y-3 @lg:table-row-group @lg:space-y-0">
+            {roles.map((role, index) => (
+              <RoleRow
+                key={role.id}
+                role={role}
+                position={index + 1}
+                problem={problems[role.id]}
+                keepsManageRoles={isLastManager(roles, role.id)}
+              />
+            ))}
+          </tbody>
+        </table>
         <AddButton onClick={addRole}>Add role</AddButton>
       </fieldset>
     </SectionCard>
@@ -136,8 +136,8 @@ function RoleRow({ role, position, problem, keepsManageRoles }: RoleRowProps) {
   const label = role.name.trim() || `unnamed role ${position}`
 
   return (
-    <tr className="align-top">
-      <td className="py-1 pr-2">
+    <tr className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 rounded-lg border border-border p-2 align-top @lg:table-row @lg:border-0 @lg:p-0">
+      <td className="col-start-1 row-start-1 block py-1 @lg:table-cell @lg:pr-2">
         <label htmlFor={nameId} className="sr-only">
           Name of role {label}
         </label>
@@ -167,34 +167,43 @@ function RoleRow({ role, position, problem, keepsManageRoles }: RoleRowProps) {
         const locked =
           allowed && permission.id === 'manage-roles' && keepsManageRoles
         return (
-          <td key={permission.id} className="px-2 py-1 text-center">
-            <input
-              type="checkbox"
-              checked={allowed}
-              disabled={locked}
-              aria-label={`${label} may ${permission.label.toLowerCase()}`}
-              title={
-                locked
-                  ? 'At least one role must be able to manage roles'
-                  : permission.description
-              }
-              onChange={(event) =>
-                dispatch({
-                  type: 'set-permission',
-                  roleId: role.id,
-                  permission: permission.id,
-                  allowed: event.target.checked,
-                })
-              }
-              className={cn(
-                'mt-2 size-4 accent-primary',
-                !locked && 'cursor-pointer disabled:cursor-not-allowed',
-              )}
-            />
+          <td
+            key={permission.id}
+            className="col-span-2 block py-0.5 @lg:table-cell @lg:px-2 @lg:py-1 @lg:text-center"
+          >
+            <label className="inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={allowed}
+                disabled={locked}
+                aria-label={`${label} may ${permission.label.toLowerCase()}`}
+                title={
+                  locked
+                    ? 'At least one role must be able to manage roles'
+                    : permission.description
+                }
+                onChange={(event) =>
+                  dispatch({
+                    type: 'set-permission',
+                    roleId: role.id,
+                    permission: permission.id,
+                    allowed: event.target.checked,
+                  })
+                }
+                className={cn(
+                  'size-4 accent-primary @lg:mt-2',
+                  !locked && 'cursor-pointer disabled:cursor-not-allowed',
+                )}
+              />
+              {/* The column heading says it on a wide screen. */}
+              <span aria-hidden="true" className="@lg:hidden">
+                {permission.label}
+              </span>
+            </label>
           </td>
         )
       })}
-      <td className="py-1 pl-2">
+      <td className="col-start-2 row-start-1 block py-1 @lg:table-cell @lg:pl-2">
         <RemoveButton
           label={`Remove role ${label}`}
           disabledReason={
