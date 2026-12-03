@@ -264,7 +264,9 @@ function ExportButtons({ form, documentId }: ExportButtonsProps) {
     link.href = url
     link.download = fileName
     link.click()
-    URL.revokeObjectURL(url)
+    // After the click has been handled: some browsers cancel a download
+    // whose URL is revoked right away.
+    setTimeout(() => URL.revokeObjectURL(url), 0)
     show('downloaded')
   }
 

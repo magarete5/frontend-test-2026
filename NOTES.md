@@ -37,7 +37,7 @@ pnpm build
 **2. "Group & Role Management"** หน้าโจทย์ (`assignment.tsx`) ใช้หัวข้อ "Group" กับ "Rule" ในตำแหน่งเดียวกับที่ README เขียน "Role" และทั้งโจทย์ไม่มีโมเดลผู้ใช้หรือสิทธิ์ ข้อความนี้จึงอ่านได้สองแบบ งานนี้ทำทั้งสองแบบ
 
 - **Role ในเงื่อนไขของ rule:** ตัวสร้างเงื่อนไขซ้อนกลุ่มได้ ช่อง Attribute แนะนำ `group` และ `role` และเมื่อ attribute เป็น `role` ช่อง Value แนะนำชื่อ role ที่กำหนดไว้ในแผง Roles
-- **Role ในฐานะสิทธิ์:** ตอบคำว่า "การกำหนดสิทธิ์ (Roles)" ในเกณฑ์ข้อ 1 ตรงตัว แผง "Roles and permissions" กำหนด role และสิทธิ์สี่อย่างของแต่ละ role ได้ คือ แก้ flag, เพิ่ม/ลบ flag (รวม Reset), export และจัดการ role ตัวเลือก "Use the editor as" สลับ role ที่ใช้งาน แล้ว editor ล็อกตามสิทธิ์ทันที ค่าเริ่มต้นคือ admin (ทุกสิทธิ์), editor (แก้และ export) และ viewer (export อย่างเดียว)
+- **Role ในฐานะสิทธิ์:** ตอบคำว่า "การกำหนดสิทธิ์ (Roles)" ในเกณฑ์ข้อ 1 ตรงตัว แผง "Roles and permissions" กำหนด role และสิทธิ์สี่อย่างของแต่ละ role ได้ คือ แก้ flag, เพิ่ม/ลบ flag (รวม Reset), export และจัดการ role ตัวเลือก "Preview the editor as" สลับ role ที่ใช้งาน แล้ว editor ล็อกตามสิทธิ์ทันที ค่าเริ่มต้นคือ admin (ทุกสิทธิ์), editor (แก้และ export) และ viewer (export อย่างเดียว)
 
 role ไม่ได้ถูกเขียนลงไฟล์ flag เพราะ `expected.json` และ GoFeatureFlag ไม่มีที่ให้เก็บ output จึงยังตรงกับโจทย์ การจำกัดสิทธิ์ทำที่หน้าจอเท่านั้น ระบบจริงต้องตรวจสิทธิ์ซ้ำที่ฝั่ง server และ role ยังไม่ถูกบันทึกข้าม session
 

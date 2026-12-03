@@ -35,7 +35,9 @@ async function renderEditor() {
 }
 
 function actAs(roleName: string) {
-  const select = screen.getByLabelText<HTMLSelectElement>('Use the editor as')
+  const select = screen.getByLabelText<HTMLSelectElement>(
+    'Preview the editor as',
+  )
   const option = within(select).getByRole<HTMLOptionElement>('option', {
     name: roleName,
   })
@@ -160,7 +162,7 @@ describe('managing roles', () => {
 
     expect(screen.queryByRole('option', { name: 'viewer' })).toBeNull()
     expect(
-      screen.getByLabelText<HTMLSelectElement>('Use the editor as').value,
+      screen.getByLabelText<HTMLSelectElement>('Preview the editor as').value,
     ).toBe('role_admin')
   })
 
@@ -244,7 +246,7 @@ describe('after review', () => {
     fireEvent.click(button('Remove role admin'))
 
     expect(
-      screen.getByLabelText<HTMLSelectElement>('Use the editor as').value,
+      screen.getByLabelText<HTMLSelectElement>('Preview the editor as').value,
     ).toBe('role_viewer')
     expect(isDisabled(button('Add role'))).toBe(false)
   })

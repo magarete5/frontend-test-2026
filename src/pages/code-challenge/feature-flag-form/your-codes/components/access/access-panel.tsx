@@ -36,11 +36,11 @@ export function AccessPanel() {
   return (
     <SectionCard
       title="Roles and permissions"
-      description="What each role may do in this editor. A role name can also be targeted by a rule, e.g. role == 'admin'."
+      description="What each role may do in this editor. Switching role only previews its access here; a real system checks it on the server as well. A role name can also be targeted by a rule, e.g. role == 'admin'."
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={actAsId}>Use the editor as</Label>
+          <Label htmlFor={actAsId}>Preview the editor as</Label>
           <NativeSelect
             id={actAsId}
             value={activeRoleId}

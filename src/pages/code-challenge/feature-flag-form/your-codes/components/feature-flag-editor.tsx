@@ -129,7 +129,7 @@ function EditorLayout() {
                 >
                   <Lock aria-hidden="true" className="size-4 shrink-0" />
                   Read only: this role may not edit flags. Choose another role
-                  in “Use the editor as” to make changes.
+                  in “Preview the editor as” to make changes.
                 </p>
               )}
               {/* Keyed by flag and by reset: opening another flag, removing the
