@@ -8,6 +8,7 @@ import {
   isLastManager,
 } from '../model/access'
 import type { PermissionId, Role } from '../model/access'
+import { useStableList } from './use-stable-list'
 
 /**
  * Who is using the editor and what that role may do.
@@ -136,19 +137,11 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     [state, activeRole, problems],
   )
 
-  // Keyed by content, so these only change when what they hold changes.
-  const permissionsKey = activeRole?.permissions.join('|') ?? ''
-  const permissions = useMemo(
-    () => (permissionsKey ? (permissionsKey.split('|') as PermissionId[]) : []),
-    [permissionsKey],
-  )
-  const roleNamesKey = state.roles
-    .filter((role) => !(role.id in problems))
-    .map((role) => role.name.trim())
-    .join('|')
-  const roleNames = useMemo(
-    () => (roleNamesKey ? roleNamesKey.split('|') : []),
-    [roleNamesKey],
+  const permissions = useStableList(activeRole?.permissions ?? [])
+  const roleNames = useStableList(
+    state.roles
+      .filter((role) => !(role.id in problems))
+      .map((role) => role.name.trim()),
   )
 
   return (

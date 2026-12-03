@@ -67,13 +67,13 @@ export function AccessPanel() {
         </p>
       </div>
 
-      {/* Everything below needs "Manage roles"; a disabled fieldset turns off
-          every control in it at once. */}
       {mayManage ? null : (
         <p id={lockNoteId} className="text-sm text-muted-foreground">
           Only a role that may manage roles can change them.
         </p>
       )}
+      {/* Everything in it needs "Manage roles"; a disabled fieldset turns off
+          every control at once. */}
       <fieldset
         disabled={!mayManage}
         aria-describedby={mayManage ? undefined : lockNoteId}
