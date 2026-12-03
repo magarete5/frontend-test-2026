@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
+import { useAccess } from '../../form/access'
 import { removeArrayItem } from '../../form/array-actions'
 import { focusAddedField } from '../../form/field-feedback'
 import { FOCUS_RING } from '../../form/fields/focus-ring'
@@ -37,7 +38,10 @@ interface FlagTabsProps {
  * selected flag is rendered below; a dot marks flags that still have
  * problems.
  */
+const NO_PERMISSION = 'Your role may not add or remove flags'
+
 export function FlagTabs({ form, activeIndex, onSelect }: FlagTabsProps) {
+  const mayManageFlags = useAccess().can('manage-flags')
   const tabs = useStore(
     form.store,
     (state) =>
@@ -111,14 +115,28 @@ export function FlagTabs({ form, activeIndex, onSelect }: FlagTabsProps) {
       </div>
 
       <div className="ml-auto flex items-center gap-1">
-        <Button type="button" variant="outline" onClick={addFlag}>
-          <Plus aria-hidden="true" />
-          Add flag
-        </Button>
+        <span
+          title={mayManageFlags ? undefined : NO_PERMISSION}
+          className={cn(!mayManageFlags && 'cursor-not-allowed')}
+        >
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!mayManageFlags}
+            onClick={addFlag}
+          >
+            <Plus aria-hidden="true" />
+            Add flag
+          </Button>
+        </span>
         <RemoveButton
           label="Remove this flag"
           disabledReason={
-            tabs.length < 2 ? 'The file needs at least one flag' : undefined
+            !mayManageFlags
+              ? NO_PERMISSION
+              : tabs.length < 2
+                ? 'The file needs at least one flag'
+                : undefined
           }
           onClick={removeActiveFlag}
         />

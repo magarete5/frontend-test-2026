@@ -2,6 +2,7 @@ import { memo, useId, useRef } from 'react'
 import { DndContext } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 
+import { useAccess } from '../../form/access'
 import {
   getQueryGroup,
   queryPaths,
@@ -14,6 +15,7 @@ import { createAnnouncements, useSortableSensors } from '../dnd/sortable'
 import {
   ATTRIBUTE_SUGGESTIONS,
   ATTRIBUTE_SUGGESTIONS_ID,
+  ROLE_SUGGESTIONS_ID,
 } from './attribute-suggestions'
 import { pointerFirstCollision, resolveDropTarget } from './query-drop'
 import { QueryGroupEditor } from './query-group-editor'
@@ -40,6 +42,7 @@ function QueryBuilderComponent({
   ruleIndex,
 }: QueryBuilderProps) {
   const rootPath = queryPaths.rule(flagIndex, ruleIndex)
+  const { roleNames } = useAccess()
   const sensors = useSortableSensors()
   // A stable id keeps dnd-kit's accessibility markup identical on the server
   // and the client.
@@ -101,11 +104,20 @@ function QueryBuilderComponent({
       <QueryGroupEditor key={rootPath} form={form} path={rootPath} depth={0} />
       {/* One list per page is enough: only the first rule renders it. */}
       {ruleIndex === 0 ? (
-        <datalist id={ATTRIBUTE_SUGGESTIONS_ID}>
-          {ATTRIBUTE_SUGGESTIONS.map((attribute) => (
-            <option key={attribute} value={attribute} />
-          ))}
-        </datalist>
+        <>
+          <datalist id={ATTRIBUTE_SUGGESTIONS_ID}>
+            {ATTRIBUTE_SUGGESTIONS.map((attribute) => (
+              <option key={attribute} value={attribute} />
+            ))}
+          </datalist>
+          {/* The roles defined above the flags: a rule can target them by
+              name without the name being typed from memory. */}
+          <datalist id={ROLE_SUGGESTIONS_ID}>
+            {roleNames.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </>
       ) : null}
     </DndContext>
   )

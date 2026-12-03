@@ -3,6 +3,7 @@ import { CircleCheck, RotateCcw } from 'lucide-react'
 
 import { Button } from '#/components/ui/button'
 
+import { useAccess } from '../../form/access'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
 import type { EditorFormValues } from '../../model/types'
 
@@ -18,6 +19,8 @@ export function FormActions({
   validatedValues,
   onReset,
 }: FormActionsProps) {
+  // Resetting discards every flag, like removing them one by one.
+  const mayReset = useAccess().can('manage-flags')
   // Form values are replaced, never mutated, so reference equality tells
   // whether anything changed since the last successful validation.
   const isValidated = useStore(
@@ -27,7 +30,13 @@ export function FormActions({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Button type="button" variant="ghost" onClick={onReset}>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={!mayReset}
+        title={mayReset ? undefined : 'Your role may not reset the editor'}
+        onClick={onReset}
+      >
         <RotateCcw aria-hidden="true" />
         Reset to example
       </Button>

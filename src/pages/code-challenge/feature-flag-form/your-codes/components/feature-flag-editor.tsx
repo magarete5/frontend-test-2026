@@ -1,11 +1,13 @@
 import { Fragment, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 
+import { AccessProvider, useAccess } from '../form/access'
 import { focusField } from '../form/field-feedback'
 import type { FormIssue } from '../form/form-issues'
 import { clearRevealed, revealProblems } from '../form/revealed-fields'
 import { useFeatureFlagForm } from '../form/use-feature-flag-form'
 import type { EditorFormValues } from '../model/types'
+import { AccessPanel } from './access/access-panel'
 import { FlagTabs } from './flags/flag-tabs'
 import { JsonPreview } from './preview/json-preview'
 import { DefaultRuleSection } from './sections/default-rule-section'
@@ -16,6 +18,15 @@ import { VariationsSection } from './sections/variations-section'
 import { ErrorSummary } from './status/error-summary'
 import { FormActions } from './status/form-actions'
 
+/** The editor, with the roles that decide what may be changed in it. */
+export function FeatureFlagEditor() {
+  return (
+    <AccessProvider>
+      <EditorLayout />
+    </AccessProvider>
+  )
+}
+
 /**
  * Composition root of the editor: creates the form and lays out the sections
  * of the selected flag next to the live preview of the whole file.
@@ -24,7 +35,8 @@ import { FormActions } from './status/form-actions'
  * Sections are memoized and take the stable `form` object, so each one
  * re-renders only for the slice of state it subscribes to itself.
  */
-export function FeatureFlagEditor() {
+function EditorLayout() {
+  const { can } = useAccess()
   const [activeFlagIndex, setActiveFlagIndex] = useState(0)
   const [resetCount, setResetCount] = useState(0)
   const [validatedValues, setValidatedValues] =
@@ -86,22 +98,30 @@ export function FeatureFlagEditor() {
             void form.handleSubmit()
           }}
         >
+          <AccessPanel />
+
           <FlagTabs
             form={form}
             activeIndex={activeFlagIndex}
             onSelect={setActiveFlagIndex}
           />
 
-          {/* Keyed by flag and by reset: opening another flag, removing the
-              open one or resetting mounts fresh fields bound to the flag's
-              paths instead of re-pointing the current ones. */}
-          <Fragment key={`${activeFlagId ?? activeFlagIndex}:${resetCount}`}>
-            <FlagDetailsSection form={form} flagIndex={activeFlagIndex} />
-            <VariationsSection form={form} flagIndex={activeFlagIndex} />
-            <TargetingSection form={form} flagIndex={activeFlagIndex} />
-            <DefaultRuleSection form={form} flagIndex={activeFlagIndex} />
-            <MetadataSection form={form} flagIndex={activeFlagIndex} />
-          </Fragment>
+          {/* A role that may not edit flags still sees them: a disabled
+              fieldset turns off every control inside at once, with no
+              per-field code and no extra render. */}
+          <fieldset disabled={!can('edit-flags')} className="min-w-0 space-y-5">
+            <legend className="sr-only">Flag settings</legend>
+            {/* Keyed by flag and by reset: opening another flag, removing the
+                open one or resetting mounts fresh fields bound to the flag's
+                paths instead of re-pointing the current ones. */}
+            <Fragment key={`${activeFlagId ?? activeFlagIndex}:${resetCount}`}>
+              <FlagDetailsSection form={form} flagIndex={activeFlagIndex} />
+              <VariationsSection form={form} flagIndex={activeFlagIndex} />
+              <TargetingSection form={form} flagIndex={activeFlagIndex} />
+              <DefaultRuleSection form={form} flagIndex={activeFlagIndex} />
+              <MetadataSection form={form} flagIndex={activeFlagIndex} />
+            </Fragment>
+          </fieldset>
 
           <ErrorSummary
             form={form}

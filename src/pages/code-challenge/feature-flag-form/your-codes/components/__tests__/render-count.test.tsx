@@ -123,7 +123,7 @@ async function updatesFor(action: () => void): Promise<Map<string, number>> {
 
 /** Components that hold many fields: re-rendering one of them is the cost to avoid. */
 const CONTAINERS = [
-  'FeatureFlagEditor',
+  'EditorLayout',
   'FlagDetailsSectionComponent',
   'VariationsSectionComponent',
   'VariationRowComponent',

@@ -15,3 +15,9 @@ export const ATTRIBUTE_SUGGESTIONS = [
 
 /** Id of the `<datalist>` the attribute inputs point to. */
 export const ATTRIBUTE_SUGGESTIONS_ID = 'ff-attribute-suggestions'
+
+/** The attribute whose values are the editor's own role names. */
+export const ROLE_ATTRIBUTE = 'role'
+
+/** Id of the `<datalist>` of role names, for the value of a `role` condition. */
+export const ROLE_SUGGESTIONS_ID = 'ff-role-suggestions'

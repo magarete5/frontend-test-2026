@@ -16,6 +16,7 @@ import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
+import { useAccess } from '../../form/access'
 import { FOCUS_RING } from '../../form/fields/focus-ring'
 import { countIssues } from '../../form/form-issues'
 import { toEditorState } from '../../form/query-paths'
@@ -220,7 +221,9 @@ function ExportButtons({ form, documentId }: ExportButtonsProps) {
   const resetTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(resetTimer.current), [])
 
-  const isBlocked = useIssueCount(form) > 0 && documentId !== 'schema'
+  const mayExport = useAccess().can('export')
+  const hasProblems = useIssueCount(form) > 0 && documentId !== 'schema'
+  const isBlocked = !mayExport || hasProblems
   const fileName = DOCUMENTS[documentId].path
   const copyLabel = 'Copy to clipboard'
   const messages: Record<ExportFeedback, string> = {
@@ -283,9 +286,11 @@ function ExportButtons({ form, documentId }: ExportButtonsProps) {
           reason they are disabled. */}
       <div
         title={
-          isBlocked
-            ? 'Fix the problems before exporting the flag file'
-            : undefined
+          !mayExport
+            ? 'Your role may not export the flag file'
+            : hasProblems
+              ? 'Fix the problems before exporting the flag file'
+              : undefined
         }
         className={cn(
           'ml-auto flex items-center gap-1',

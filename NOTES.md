@@ -1,11 +1,11 @@
 # บันทึกการตัดสินใจเชิงเทคนิค — Feature Flag Editor
 
-flag ตัวอย่างให้ output ตรงกับ `expected.json` ของโจทย์ทั้งค่าและลำดับ key เทสต์ 188 ข้อ, `tsc`, ESLint และ build ผ่าน ทั้งบนเครื่องที่พัฒนาและบนสำเนาที่ติดตั้งใหม่ด้วย `pnpm install --frozen-lockfile`
+flag ตัวอย่างให้ output ตรงกับ `expected.json` ของโจทย์ทั้งค่าและลำดับ key เทสต์ 206 ข้อ, `tsc`, ESLint และ build ผ่าน ทั้งบนเครื่องที่พัฒนาและบนสำเนาที่ติดตั้งใหม่ด้วย `pnpm install --frozen-lockfile`
 
 สิ่งที่ควรรู้ก่อนตรวจมีสองเรื่อง ทั้งสองอยู่ใน "การตีความโจทย์":
 
 1. `expected.json` ต่างจากไฟล์ที่ GoFeatureFlag ตัวจริงโหลดได้สามจุด แท็บ `flags.json` เขียนตามโจทย์ และมีแท็บ `GO Feature Flag` สำหรับรูปแบบของจริง
-2. "Group & Role Management" ในเกณฑ์ข้อ 1 ผมอ่านว่าเป็นกลุ่มของเงื่อนไข โดย `role` เป็น attribute ของผู้ใช้ ไม่ได้ทำระบบสิทธิ์
+2. "Group & Role Management" ในเกณฑ์ข้อ 1 ทำทั้งสองความหมาย: rule กำหนดเป้าหมายตาม role ได้ (`role == 'admin'`) และมีแผงกำหนดสิทธิ์ของแต่ละ role ใน editor
 
 โค้ดคำตอบอยู่ที่ `src/pages/code-challenge/feature-flag-form/your-codes/`
 
@@ -34,7 +34,14 @@ pnpm build
 
 เกณฑ์ข้อ 4 ให้คะแนนตามความตรงกับ requirement แท็บ `flags.json` จึงเป็นคำตอบหลัก แท็บ `GO Feature Flag` เขียน flag ชุดเดียวกันโดยแก้สามจุดนี้ rule ที่เสิร์ฟ variation เดียวให้ผู้ใช้บางส่วนไม่มีความหมายใน GoFeatureFlag ค่านั้นจึงถูกตัดออก และหน้าจอบอกไว้ใต้แท็บ ทุกอย่างที่ `expected.json` ไม่ได้แสดง (rollout, `trackEvents`, `disable`, `version`, `metadata`) ใช้รูปแบบของ GoFeatureFlag ทั้งสองแท็บ
 
-**2. "Group & Role Management"** หน้าโจทย์ (`assignment.tsx`) ใช้หัวข้อ "Group" กับ "Rule" ในตำแหน่งเดียวกับที่ README เขียน "Role" และทั้งโจทย์ไม่มีโมเดลผู้ใช้หรือสิทธิ์ ผมจึงทำตัวสร้างเงื่อนไขที่กลุ่มซ้อนกันได้ และให้ `group` กับ `role` เป็น attribute ที่ช่องเงื่อนไขแนะนำ เช่น `role == 'admin'` ถ้าโจทย์หมายถึงระบบกำหนดสิทธิ์ของผู้ใช้ editor งานนี้ไม่มีส่วนนั้น
+**2. "Group & Role Management"** หน้าโจทย์ (`assignment.tsx`) ใช้หัวข้อ "Group" กับ "Rule" ในตำแหน่งเดียวกับที่ README เขียน "Role" และทั้งโจทย์ไม่มีโมเดลผู้ใช้หรือสิทธิ์ ข้อความนี้จึงอ่านได้สองแบบ งานนี้ทำทั้งสองแบบ
+
+- **Role ในเงื่อนไขของ rule:** ตัวสร้างเงื่อนไขซ้อนกลุ่มได้ ช่อง Attribute แนะนำ `group` และ `role` และเมื่อ attribute เป็น `role` ช่อง Value แนะนำชื่อ role ที่กำหนดไว้ในแผง Roles
+- **Role ในฐานะสิทธิ์:** แผง "Roles and permissions" กำหนด role และสิทธิ์สี่อย่างของแต่ละ role ได้ คือ แก้ flag, เพิ่ม/ลบ flag (รวม Reset), export และจัดการ role ตัวเลือก "Use the editor as" สลับ role ที่ใช้งาน แล้ว editor ล็อกตามสิทธิ์ทันที ค่าเริ่มต้นคือ admin (ทุกสิทธิ์), editor (แก้และ export) และ viewer (export อย่างเดียว)
+
+role ไม่ได้ถูกเขียนลงไฟล์ flag เพราะ `expected.json` และ GoFeatureFlag ไม่มีที่ให้เก็บ output จึงยังตรงกับโจทย์ การจำกัดสิทธิ์ทำที่หน้าจอเท่านั้น ระบบจริงต้องตรวจสิทธิ์ซ้ำที่ฝั่ง server และ role ยังไม่ถูกบันทึกข้าม session
+
+การล็อกใช้ `<fieldset disabled>` ครอบส่วนของ flag ช่องทุกช่องข้างในจึงถูกปิดพร้อมกันโดยไม่ต้องแก้ field ทีละตัว และไม่เพิ่มการ render
 
 **3. "แสดงผล JSON Schema" ในอีเมล** หน้าโจทย์แสดง JSON ของ flag ผมจึงแสดงไฟล์ flag เป็นหลัก และเพิ่มแท็บ JSON Schema ที่สร้างจาก Zod ด้วย `z.toJSONSchema`
 
@@ -66,7 +73,7 @@ your-codes/
 ├── form/         ฟอร์ม, field component และ helper ของ TanStack Form
 │   use-feature-flag-form.ts, validate-editor.ts, revealed-fields.ts,
 │   array-actions.ts, query-paths.ts, form-issues.ts, fields/, ...
-├── components/   หน้าจอ: sections/, query-builder/, preview/, status/, flags/
+├── components/   หน้าจอ: sections/, query-builder/, preview/, status/, flags/, access/
 └── __tests__/architecture.test.ts
 ```
 
@@ -131,7 +138,7 @@ schema ตรวจทั้งฟอร์มทุกครั้ง ช่อ
 
 ## การทดสอบ
 
-188 ข้อใน 10 ไฟล์ รันในเขตเวลาคงที่ที่ไม่ใช่ UTC เพื่อให้เทสต์ของวันที่จับการแปลงเขตเวลาที่ผิดได้บนทุกเครื่อง
+206 ข้อใน 12 ไฟล์ รันในเขตเวลาคงที่ที่ไม่ใช่ UTC เพื่อให้เทสต์ของวันที่จับการแปลงเขตเวลาที่ผิดได้บนทุกเครื่อง
 
 - `model/__tests__/`: serializer, การย้ายโหนดทุกคู่ต้นทาง-ปลายทาง, output เทียบ `expected.json`, รูปแบบ GoFeatureFlag, schema ของไฟล์ และกรณีขอบของ validation
 - `components/__tests__/`: ทดสอบผ่านหน้าจอด้วย Testing Library (mock เฉพาะ Monaco), ลากด้วยคีย์บอร์ดผ่าน sensor ของ dnd-kit, จำนวน render, ตำแหน่งของโฟกัสหลังเพิ่มและลบ และการถามยืนยันก่อนลบ

@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { useStore } from '@tanstack/react-form'
 
 import { removeRow } from '../../form/array-actions'
 import { queryPaths } from '../../form/query-paths'
@@ -11,7 +12,11 @@ import {
 } from '../../model/operators'
 import { DragHandle } from '../dnd/sortable'
 import { RemoveButton } from '../layout/remove-button'
-import { ATTRIBUTE_SUGGESTIONS_ID } from './attribute-suggestions'
+import {
+  ATTRIBUTE_SUGGESTIONS_ID,
+  ROLE_ATTRIBUTE,
+  ROLE_SUGGESTIONS_ID,
+} from './attribute-suggestions'
 
 interface QueryConditionRowProps {
   form: FeatureFlagForm
@@ -74,21 +79,11 @@ function QueryConditionRowComponent({
                   className="w-36"
                 />
                 {operand === 'none' ? null : (
-                  <form.AppField name={queryPaths.property(path, 'value')}>
-                    {(valueField) => (
-                      <valueField.TextField
-                        label="Value"
-                        hideLabel
-                        placeholder={
-                          operand === 'list'
-                            ? 'Values, e.g. beta, internal'
-                            : 'Value, e.g. beta'
-                        }
-                        className="min-w-28 flex-1"
-                        mono
-                      />
-                    )}
-                  </form.AppField>
+                  <ConditionValue
+                    form={form}
+                    path={path}
+                    isList={operand === 'list'}
+                  />
                 )}
               </>
             )
@@ -112,3 +107,44 @@ function QueryConditionRowComponent({
 }
 
 export const QueryConditionRow = memo(QueryConditionRowComponent)
+
+interface ConditionValueProps {
+  form: FeatureFlagForm
+  path: QueryNodePath
+  isList: boolean
+}
+
+/**
+ * The value of a condition. When the attribute is `role` it offers the role
+ * names defined in the editor. It subscribes to that yes/no answer only, so
+ * typing an attribute re-renders it when the answer flips, not per key.
+ */
+function ConditionValue({ form, path, isList }: ConditionValueProps) {
+  const attributeName = queryPaths.property(path, 'field')
+  const isRole = useStore(form.store, () => {
+    // Inside the tree the form type is opaque, so the value is narrowed.
+    const attribute: unknown = form.getFieldValue(attributeName)
+    return typeof attribute === 'string' && attribute.trim() === ROLE_ATTRIBUTE
+  })
+
+  return (
+    <form.AppField name={queryPaths.property(path, 'value')}>
+      {(field) => (
+        <field.TextField
+          label="Value"
+          hideLabel
+          placeholder={
+            isRole
+              ? 'Role, e.g. admin'
+              : isList
+                ? 'Values, e.g. beta, internal'
+                : 'Value, e.g. beta'
+          }
+          list={isRole ? ROLE_SUGGESTIONS_ID : undefined}
+          className="min-w-28 flex-1"
+          mono
+        />
+      )}
+    </form.AppField>
+  )
+}
