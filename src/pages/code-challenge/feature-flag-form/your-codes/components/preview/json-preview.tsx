@@ -16,7 +16,7 @@ import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
-import { useAccess } from '../../form/access'
+import { useCan } from '../../form/access'
 import { FOCUS_RING } from '../../form/fields/focus-ring'
 import { countIssues } from '../../form/form-issues'
 import { toEditorState } from '../../form/query-paths'
@@ -221,7 +221,7 @@ function ExportButtons({ form, documentId }: ExportButtonsProps) {
   const resetTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(resetTimer.current), [])
 
-  const mayExport = useAccess().can('export')
+  const mayExport = useCan('export')
   const hasProblems = useIssueCount(form) > 0 && documentId !== 'schema'
   const isBlocked = !mayExport || hasProblems
   const fileName = DOCUMENTS[documentId].path

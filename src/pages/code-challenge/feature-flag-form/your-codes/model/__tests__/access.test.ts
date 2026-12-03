@@ -6,6 +6,7 @@ import {
   hasPermission,
   isLastManager,
 } from '../access'
+import { reduceAccess } from '../../form/access'
 import type { Role } from '../access'
 
 function role(id: string, name: string, permissions: Role['permissions'] = []) {
@@ -75,5 +76,25 @@ describe('isLastManager', () => {
     expect(
       isLastManager([...roles, role('c', 'owner', ['manage-roles'])], 'a'),
     ).toBe(false)
+  })
+})
+
+describe('reduceAccess', () => {
+  const state = { roles: DEFAULT_ROLES, activeRoleId: 'role_admin' }
+
+  it('does not add a permission twice', () => {
+    const next = reduceAccess(state, {
+      type: 'set-permission',
+      roleId: 'role_viewer',
+      permission: 'export',
+      allowed: true,
+    })
+    expect(next).toBe(state)
+  })
+
+  it('keeps the last role that may manage roles', () => {
+    expect(
+      reduceAccess(state, { type: 'remove-role', roleId: 'role_admin' }),
+    ).toBe(state)
   })
 })

@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useReducer } from 'react'
-import type { ReactNode } from 'react'
+import type { Dispatch, ReactNode } from 'react'
 
 import {
   DEFAULT_ROLES,
@@ -14,14 +14,18 @@ import type { PermissionId, Role } from '../model/access'
  *
  * The roles live next to the flag form, not in it: they are not part of the
  * flag file, and the form's validation stays about flags only.
+ *
+ * Three contexts, so a consumer re-renders only for what it reads: typing a
+ * role name changes the roles, not what the active role may do, so the flag
+ * editor does not re-render for it.
  */
 
-interface AccessState {
+export interface AccessState {
   roles: readonly Role[]
   activeRoleId: string
 }
 
-type AccessAction =
+export type AccessAction =
   | { type: 'act-as'; roleId: string }
   | { type: 'add-role'; role: Role }
   | { type: 'rename-role'; roleId: string; name: string }
@@ -46,7 +50,10 @@ function updateRole(
   }
 }
 
-function reduce(state: AccessState, action: AccessAction): AccessState {
+export function reduceAccess(
+  state: AccessState,
+  action: AccessAction,
+): AccessState {
   switch (action.type) {
     case 'act-as':
       return { ...state, activeRoleId: action.roleId }
@@ -60,12 +67,18 @@ function reduce(state: AccessState, action: AccessAction): AccessState {
     case 'remove-role': {
       if (isLastManager(state.roles, action.roleId)) return state
       const roles = state.roles.filter((role) => role.id !== action.roleId)
-      const activeRoleId =
-        state.activeRoleId === action.roleId ? roles[0].id : state.activeRoleId
-      return { roles, activeRoleId }
+      if (state.activeRoleId !== action.roleId) return { ...state, roles }
+      // Removing the role in use hands the editor to one that may still
+      // manage roles, so the person is not locked out by their own click.
+      const manager = roles.find((role) => hasPermission(role, 'manage-roles'))
+      return { roles, activeRoleId: (manager ?? roles[0]).id }
     }
     case 'set-permission': {
       const { roleId, permission, allowed } = action
+      const role = state.roles.find(({ id }) => id === roleId)
+      if (!role || role.permissions.includes(permission) === allowed) {
+        return state
+      }
       if (
         !allowed &&
         permission === 'manage-roles' &&
@@ -73,7 +86,7 @@ function reduce(state: AccessState, action: AccessAction): AccessState {
       ) {
         return state
       }
-      return updateRole(state, roleId, (role) => ({
+      return updateRole(state, roleId, () => ({
         ...role,
         permissions: allowed
           ? [...role.permissions, permission]
@@ -88,49 +101,78 @@ const INITIAL_STATE: AccessState = {
   activeRoleId: DEFAULT_ROLES[0].id,
 }
 
-interface Access extends AccessState {
+interface RolesValue extends AccessState {
   activeRole: Role | undefined
   /** Problems with the role names, by role id. */
   problems: Record<string, string>
-  /** Names of the roles that are valid, for the targeting rules to offer. */
-  roleNames: readonly string[]
-  can: (permission: PermissionId) => boolean
-  dispatch: (action: AccessAction) => void
-}
-
-function describe(state: AccessState, dispatch: Access['dispatch']): Access {
-  const activeRole = state.roles.find((role) => role.id === state.activeRoleId)
-  const problems = findRoleProblems(state.roles)
-  return {
-    ...state,
-    activeRole,
-    problems,
-    roleNames: state.roles
-      .filter((role) => !(role.id in problems))
-      .map((role) => role.name.trim()),
-    can: (permission) => hasPermission(activeRole, permission),
-    dispatch,
-  }
+  dispatch: Dispatch<AccessAction>
 }
 
 /**
- * Without a provider every permission is granted, so a component works on
- * its own, e.g. in a test that is not about access.
+ * Without a provider every permission is granted and the default roles are
+ * listed, so a component works on its own, e.g. in a test that is not about
+ * access.
  */
-const AccessContext = createContext<Access>(
-  describe(INITIAL_STATE, () => undefined),
+const RolesContext = createContext<RolesValue>({
+  ...INITIAL_STATE,
+  activeRole: DEFAULT_ROLES[0],
+  problems: {},
+  dispatch: () => undefined,
+})
+const PermissionsContext = createContext<readonly PermissionId[]>(
+  DEFAULT_ROLES[0].permissions,
+)
+const RoleNamesContext = createContext<readonly string[]>(
+  DEFAULT_ROLES.map((role) => role.name),
 )
 
 export function AccessProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reduce, INITIAL_STATE)
-  // A new value only when the roles change, so a consumer does not re-render
-  // while a flag is being edited.
-  const access = useMemo(() => describe(state, dispatch), [state])
+  const [state, dispatch] = useReducer(reduceAccess, INITIAL_STATE)
+  const activeRole = state.roles.find((role) => role.id === state.activeRoleId)
+  const problems = useMemo(() => findRoleProblems(state.roles), [state.roles])
+
+  const roles = useMemo(
+    () => ({ ...state, activeRole, problems, dispatch }),
+    [state, activeRole, problems],
+  )
+
+  // Keyed by content, so these only change when what they hold changes.
+  const permissionsKey = activeRole?.permissions.join('|') ?? ''
+  const permissions = useMemo(
+    () => (permissionsKey ? (permissionsKey.split('|') as PermissionId[]) : []),
+    [permissionsKey],
+  )
+  const roleNamesKey = state.roles
+    .filter((role) => !(role.id in problems))
+    .map((role) => role.name.trim())
+    .join('|')
+  const roleNames = useMemo(
+    () => (roleNamesKey ? roleNamesKey.split('|') : []),
+    [roleNamesKey],
+  )
+
   return (
-    <AccessContext.Provider value={access}>{children}</AccessContext.Provider>
+    <RolesContext.Provider value={roles}>
+      <PermissionsContext.Provider value={permissions}>
+        <RoleNamesContext.Provider value={roleNames}>
+          {children}
+        </RoleNamesContext.Provider>
+      </PermissionsContext.Provider>
+    </RolesContext.Provider>
   )
 }
 
-export function useAccess(): Access {
-  return useContext(AccessContext)
+/** The roles and their editing, for the roles panel. */
+export function useRoles(): RolesValue {
+  return useContext(RolesContext)
+}
+
+/** Whether the role in use may do something. */
+export function useCan(permission: PermissionId): boolean {
+  return useContext(PermissionsContext).includes(permission)
+}
+
+/** Names of the valid roles, for the targeting rules to offer. */
+export function useRoleNames(): readonly string[] {
+  return useContext(RoleNamesContext)
 }

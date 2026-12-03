@@ -5,7 +5,7 @@ import { Label } from '#/components/ui/label'
 import { NativeSelect } from '#/components/ui/native-select'
 import { cn } from '#/lib/utils'
 
-import { useAccess } from '../../form/access'
+import { useCan, useRoles } from '../../form/access'
 import { PERMISSIONS, isLastManager } from '../../model/access'
 import type { Role } from '../../model/access'
 import { AddButton } from '../layout/add-button'
@@ -17,11 +17,11 @@ import { SectionCard } from '../layout/section-card'
  * the role shows the limits at work: the rest of the editor follows it.
  */
 export function AccessPanel() {
-  const { roles, activeRole, activeRoleId, problems, can, dispatch } =
-    useAccess()
+  const { roles, activeRole, activeRoleId, problems, dispatch } = useRoles()
   const actAsId = useId()
+  const lockNoteId = useId()
   const nextRoleNumber = useRef(1)
-  const mayManage = can('manage-roles')
+  const mayManage = useCan('manage-roles')
 
   function addRole() {
     const number = nextRoleNumber.current++
@@ -61,12 +61,24 @@ export function AccessPanel() {
           {allowed.length === 0
             ? 'This role cannot change anything.'
             : `This role may: ${allowed.join(', ')}.`}
+          {allowed.length === PERMISSIONS.length
+            ? ''
+            : ' Everything else is read only.'}
         </p>
       </div>
 
       {/* Everything below needs "Manage roles"; a disabled fieldset turns off
           every control in it at once. */}
-      <fieldset disabled={!mayManage} className="min-w-0 space-y-3">
+      {mayManage ? null : (
+        <p id={lockNoteId} className="text-sm text-muted-foreground">
+          Only a role that may manage roles can change them.
+        </p>
+      )}
+      <fieldset
+        disabled={!mayManage}
+        aria-describedby={mayManage ? undefined : lockNoteId}
+        className="min-w-0 space-y-3"
+      >
         <legend className="sr-only">Roles</legend>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] text-sm">
@@ -91,10 +103,11 @@ export function AccessPanel() {
               </tr>
             </thead>
             <tbody>
-              {roles.map((role) => (
+              {roles.map((role, index) => (
                 <RoleRow
                   key={role.id}
                   role={role}
+                  position={index + 1}
                   problem={problems[role.id]}
                   keepsManageRoles={isLastManager(roles, role.id)}
                 />
@@ -104,26 +117,23 @@ export function AccessPanel() {
         </div>
         <AddButton onClick={addRole}>Add role</AddButton>
       </fieldset>
-      {mayManage ? null : (
-        <p className="text-xs text-muted-foreground">
-          Only a role that may manage roles can change them.
-        </p>
-      )}
     </SectionCard>
   )
 }
 
 interface RoleRowProps {
   role: Role
+  /** Tells apart the rows of roles that have no name yet. */
+  position: number
   problem: string | undefined
   /** The last role that may manage roles keeps that permission. */
   keepsManageRoles: boolean
 }
 
-function RoleRow({ role, problem, keepsManageRoles }: RoleRowProps) {
-  const { dispatch } = useAccess()
+function RoleRow({ role, position, problem, keepsManageRoles }: RoleRowProps) {
+  const { dispatch } = useRoles()
   const nameId = useId()
-  const label = role.name.trim() || 'unnamed role'
+  const label = role.name.trim() || `unnamed role ${position}`
 
   return (
     <tr className="align-top">

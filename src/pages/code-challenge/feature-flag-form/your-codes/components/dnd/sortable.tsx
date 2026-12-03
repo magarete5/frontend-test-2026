@@ -13,6 +13,7 @@ import { GripVertical } from 'lucide-react'
 
 import { cn } from '#/lib/utils'
 
+import { useCan } from '../../form/access'
 import { FOCUS_RING } from '../../form/fields/focus-ring'
 
 /**
@@ -85,6 +86,7 @@ interface SortableItemProps {
 }
 
 export function SortableItem({ id, className, children }: SortableItemProps) {
+  const mayEditFlags = useCan('edit-flags')
   const {
     attributes,
     listeners,
@@ -95,6 +97,9 @@ export function SortableItem({ id, className, children }: SortableItemProps) {
     isDragging,
   } = useSortable({
     id,
+    // A role that may not edit flags cannot reorder them either. The
+    // disabled fieldset stops clicks and the keyboard, not pointer drags.
+    disabled: !mayEditFlags,
     // After a drop the form re-renders the list in its new order. Animating
     // from the old positions on top of that makes rows overlap for a moment.
     animateLayoutChanges: () => false,

@@ -2,7 +2,7 @@ import { memo, useId, useRef } from 'react'
 import { DndContext } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 
-import { useAccess } from '../../form/access'
+import { useRoleNames } from '../../form/access'
 import {
   getQueryGroup,
   queryPaths,
@@ -42,7 +42,7 @@ function QueryBuilderComponent({
   ruleIndex,
 }: QueryBuilderProps) {
   const rootPath = queryPaths.rule(flagIndex, ruleIndex)
-  const { roleNames } = useAccess()
+  const roleNames = useRoleNames()
   const sensors = useSortableSensors()
   // A stable id keeps dnd-kit's accessibility markup identical on the server
   // and the client.

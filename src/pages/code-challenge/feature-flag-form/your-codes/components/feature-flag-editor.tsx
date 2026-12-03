@@ -1,7 +1,8 @@
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useId, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
+import { Lock } from 'lucide-react'
 
-import { AccessProvider, useAccess } from '../form/access'
+import { AccessProvider, useCan } from '../form/access'
 import { focusField } from '../form/field-feedback'
 import type { FormIssue } from '../form/form-issues'
 import { clearRevealed, revealProblems } from '../form/revealed-fields'
@@ -36,7 +37,8 @@ export function FeatureFlagEditor() {
  * re-renders only for the slice of state it subscribes to itself.
  */
 function EditorLayout() {
-  const { can } = useAccess()
+  const mayEditFlags = useCan('edit-flags')
+  const lockNoteId = useId()
   const [activeFlagIndex, setActiveFlagIndex] = useState(0)
   const [resetCount, setResetCount] = useState(0)
   const [validatedValues, setValidatedValues] =
@@ -61,7 +63,9 @@ function EditorLayout() {
   )
 
   function reset() {
-    const question = 'Discard all changes and start again from the example?'
+    // The roles are not part of the flag file, so a reset keeps them.
+    const question =
+      'Discard all changes to the flags and start again from the example?'
     if (!window.confirm(question)) return
 
     form.reset()
@@ -87,53 +91,73 @@ function EditorLayout() {
     // reaches, so the JSON is in view while the form is being edited.
     <div className="@container">
       <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] @4xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @6xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-        <form
-          noValidate
-          // The template's buttons keep the default arrow; a pointer says
-          // "this can be pressed" on the many small controls of the form.
-          className="@container space-y-5 [&_button:enabled]:cursor-pointer"
-          onSubmit={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            void form.handleSubmit()
-          }}
-        >
+        {/* The template's buttons keep the default arrow; a pointer says
+            "this can be pressed" on the many small controls. */}
+        <div className="@container min-w-0 space-y-5 [&_button:enabled]:cursor-pointer">
+          {/* Outside the form: the roles are not part of the flag file, and
+              Enter in a role name must not submit the flags. */}
           <AccessPanel />
 
-          <FlagTabs
-            form={form}
-            activeIndex={activeFlagIndex}
-            onSelect={setActiveFlagIndex}
-          />
+          <form
+            noValidate
+            className="space-y-5"
+            onSubmit={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              void form.handleSubmit()
+            }}
+          >
+            <FlagTabs
+              form={form}
+              activeIndex={activeFlagIndex}
+              onSelect={setActiveFlagIndex}
+            />
 
-          {/* A role that may not edit flags still sees them: a disabled
+            {/* A role that may not edit flags still sees them: a disabled
               fieldset turns off every control inside at once, with no
               per-field code and no extra render. */}
-          <fieldset disabled={!can('edit-flags')} className="min-w-0 space-y-5">
-            <legend className="sr-only">Flag settings</legend>
-            {/* Keyed by flag and by reset: opening another flag, removing the
+            <fieldset
+              disabled={!mayEditFlags}
+              aria-describedby={mayEditFlags ? undefined : lockNoteId}
+              className="min-w-0 space-y-5"
+            >
+              <legend className="sr-only">Flag settings</legend>
+              {mayEditFlags ? null : (
+                <p
+                  id={lockNoteId}
+                  className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm"
+                >
+                  <Lock aria-hidden="true" className="size-4 shrink-0" />
+                  Read only: this role may not edit flags. Choose another role
+                  in “Use the editor as” to make changes.
+                </p>
+              )}
+              {/* Keyed by flag and by reset: opening another flag, removing the
                 open one or resetting mounts fresh fields bound to the flag's
                 paths instead of re-pointing the current ones. */}
-            <Fragment key={`${activeFlagId ?? activeFlagIndex}:${resetCount}`}>
-              <FlagDetailsSection form={form} flagIndex={activeFlagIndex} />
-              <VariationsSection form={form} flagIndex={activeFlagIndex} />
-              <TargetingSection form={form} flagIndex={activeFlagIndex} />
-              <DefaultRuleSection form={form} flagIndex={activeFlagIndex} />
-              <MetadataSection form={form} flagIndex={activeFlagIndex} />
-            </Fragment>
-          </fieldset>
+              <Fragment
+                key={`${activeFlagId ?? activeFlagIndex}:${resetCount}`}
+              >
+                <FlagDetailsSection form={form} flagIndex={activeFlagIndex} />
+                <VariationsSection form={form} flagIndex={activeFlagIndex} />
+                <TargetingSection form={form} flagIndex={activeFlagIndex} />
+                <DefaultRuleSection form={form} flagIndex={activeFlagIndex} />
+                <MetadataSection form={form} flagIndex={activeFlagIndex} />
+              </Fragment>
+            </fieldset>
 
-          <ErrorSummary
-            form={form}
-            ref={errorSummaryRef}
-            onSelect={goToIssue}
-          />
-          <FormActions
-            form={form}
-            validatedValues={validatedValues}
-            onReset={reset}
-          />
-        </form>
+            <ErrorSummary
+              form={form}
+              ref={errorSummaryRef}
+              onSelect={goToIssue}
+            />
+            <FormActions
+              form={form}
+              validatedValues={validatedValues}
+              onReset={reset}
+            />
+          </form>
+        </div>
 
         <aside className="h-[32rem] @2xl:sticky @2xl:top-4 @2xl:h-[calc(100dvh-2rem)]">
           <JsonPreview form={form} />

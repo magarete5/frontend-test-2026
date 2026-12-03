@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 /**
  * Roles and what they may do in the editor.
  *
@@ -58,27 +60,49 @@ export function hasPermission(
  * A role name is also a value in a query, so it is kept to what can be
  * written there without quotes getting in the way.
  */
-const ROLE_NAME = /^[a-z][a-z0-9_-]*$/
+const roleNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter a role name, e.g. support')
+  .regex(
+    /^[a-z][a-z0-9_-]*$/,
+    'Start with a lowercase letter and use only lowercase letters, digits, - and _',
+  )
 
-/** Problems with the roles, by role id. */
+/** Every role, with names that are valid and unique. */
+export const rolesSchema = z
+  .array(
+    z.object({
+      id: z.string(),
+      name: roleNameSchema,
+      permissions: z.array(z.enum(PERMISSIONS.map(({ id }) => id))),
+    }),
+  )
+  .superRefine((roles, ctx) => {
+    const names = roles.map((role) => role.name)
+    names.forEach((name, index) => {
+      if (names.indexOf(name) !== index) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'name'],
+          message: `"${name}" is used more than once. Role names must be unique.`,
+        })
+      }
+    })
+  })
+
+/** Problems with the roles, by role id: the first one of each role. */
 export function findRoleProblems(
   roles: readonly Role[],
 ): Record<string, string> {
-  const problems: Record<string, string> = {}
-  const names = roles.map((role) => role.name.trim())
+  const result = rolesSchema.safeParse(roles)
+  if (result.success) return {}
 
-  roles.forEach((role, index) => {
-    const name = names[index]
-    if (name === '') {
-      problems[role.id] = 'Enter a role name, e.g. support'
-    } else if (!ROLE_NAME.test(name)) {
-      problems[role.id] =
-        'Start with a lowercase letter and use only lowercase letters, digits, - and _'
-    } else if (names.indexOf(name) !== index) {
-      problems[role.id] =
-        `"${name}" is used more than once. Role names must be unique.`
-    }
-  })
+  const problems: Record<string, string> = {}
+  for (const issue of result.error.issues) {
+    const role = roles[Number(issue.path[0])]
+    problems[role.id] ??= issue.message
+  }
   return problems
 }
 

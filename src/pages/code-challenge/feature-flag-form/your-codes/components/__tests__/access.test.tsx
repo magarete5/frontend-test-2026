@@ -73,7 +73,9 @@ describe('acting as a role', () => {
     expect(isDisabled(button('Download'))).toBe(false)
     // Checking the file changes nothing, so it stays available.
     expect(isDisabled(button('Validate file'))).toBe(false)
-    expect(screen.getByText('This role may: export.')).toBeTruthy()
+    expect(
+      screen.getByText('This role may: export. Everything else is read only.'),
+    ).toBeTruthy()
   })
 
   it('lets an editor change flags but not add, remove or reset them', async () => {
@@ -98,7 +100,11 @@ describe('acting as a role', () => {
 
     expect(isDisabled(button('Download'))).toBe(true)
     expect(isDisabled(button('Copy to clipboard'))).toBe(true)
-    expect(screen.getByText('This role cannot change anything.')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'This role cannot change anything. Everything else is read only.',
+      ),
+    ).toBeTruthy()
   })
 })
 
@@ -107,7 +113,7 @@ describe('managing roles', () => {
     await renderEditor()
 
     fireEvent.click(button('Add role'))
-    type(screen.getByLabelText('Name of role unnamed role'), 'support')
+    type(screen.getByLabelText('Name of role unnamed role 4'), 'support')
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'support may edit flags' }),
     )
@@ -170,7 +176,7 @@ describe('targeting a role', () => {
   it('offers the role names as values of a role condition', async () => {
     await renderEditor()
     fireEvent.click(button('Add role'))
-    type(screen.getByLabelText('Name of role unnamed role'), 'support')
+    type(screen.getByLabelText('Name of role unnamed role 4'), 'support')
 
     const roleNames = Array.from(
       document.querySelectorAll('#ff-role-suggestions option'),
@@ -194,5 +200,52 @@ describe('targeting a role', () => {
       document.querySelectorAll('#ff-role-suggestions option'),
     ).map((option) => option.getAttribute('value'))
     expect(roleNames).toEqual(['admin', 'editor'])
+  })
+})
+
+describe('after review', () => {
+  it('does not check the flags when Enter is pressed in a role name', async () => {
+    await renderEditor()
+    type(screen.getByLabelText('Name of role editor'), '')
+    const name = screen.getByLabelText('Name of role unnamed role 2')
+
+    fireEvent.keyDown(name, { key: 'Enter', code: 'Enter' })
+    fireEvent.submit(name)
+
+    // The roles panel is not inside the flag form, so nothing was listed.
+    expect(screen.queryByRole('region', { name: 'Problems to fix' })).toBeNull()
+  })
+
+  it('tells a viewer why the flags cannot be changed', async () => {
+    await renderEditor()
+    actAs('viewer')
+
+    expect(
+      screen.getByText(/Read only: this role may not edit flags/),
+    ).toBeTruthy()
+  })
+
+  it('does not let a viewer start a drag', async () => {
+    await renderEditor()
+    actAs('viewer')
+
+    expect(button('Reorder rule 1').getAttribute('aria-disabled')).toBe('true')
+    expect(button('Reorder condition').getAttribute('aria-disabled')).toBe(
+      'true',
+    )
+  })
+
+  it('hands the editor to a role that may still manage roles', async () => {
+    await renderEditor()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'viewer may manage roles' }),
+    )
+
+    fireEvent.click(button('Remove role admin'))
+
+    expect(
+      screen.getByLabelText<HTMLSelectElement>('Use the editor as').value,
+    ).toBe('role_viewer')
+    expect(isDisabled(button('Add role'))).toBe(false)
   })
 })

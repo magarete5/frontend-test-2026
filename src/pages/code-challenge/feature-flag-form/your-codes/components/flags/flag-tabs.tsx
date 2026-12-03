@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
-import { useAccess } from '../../form/access'
+import { useCan } from '../../form/access'
 import { removeArrayItem } from '../../form/array-actions'
 import { focusAddedField } from '../../form/field-feedback'
 import { FOCUS_RING } from '../../form/fields/focus-ring'
@@ -41,7 +41,7 @@ interface FlagTabsProps {
 const NO_PERMISSION = 'Your role may not add or remove flags'
 
 export function FlagTabs({ form, activeIndex, onSelect }: FlagTabsProps) {
-  const mayManageFlags = useAccess().can('manage-flags')
+  const mayManageFlags = useCan('manage-flags')
   const tabs = useStore(
     form.store,
     (state) =>
