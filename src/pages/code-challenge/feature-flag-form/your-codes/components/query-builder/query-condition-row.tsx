@@ -11,7 +11,7 @@ import {
   isOperatorId,
 } from '../../model/operators'
 import { DragHandle } from '../dnd/sortable'
-import { RemoveButton } from '../layout/remove-button'
+import { RemoveButton } from '../layout/building-blocks'
 import {
   ATTRIBUTE_SUGGESTIONS_ID,
   ROLE_ATTRIBUTE,

@@ -7,12 +7,15 @@ import { removeRow } from '../../form/array-actions'
 import { focusAddedField } from '../../form/field-feedback'
 import type { Option } from '../../form/fields/choice-fields'
 import { createVariation } from '../../model/defaults'
-import { AddButton } from '../layout/add-button'
-import { ColumnHeaders, TWO_COLUMN_GRID } from '../layout/column-headers'
-import { RemoveButton } from '../layout/remove-button'
-import { SectionCard } from '../layout/section-card'
+import {
+  AddButton,
+  ColumnHeaders,
+  TWO_COLUMN_GRID,
+  RemoveButton,
+  SectionCard,
+  VariationDot,
+} from '../layout/building-blocks'
 import type { FlagSectionProps } from './flag-section-props'
-import { VariationDot } from './variation-dot'
 
 const BOOLEAN_OPTIONS: Option[] = [
   { value: 'true', label: 'true' },

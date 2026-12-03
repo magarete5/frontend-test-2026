@@ -3,7 +3,7 @@ import { memo, useRef } from 'react'
 import { MAX_DESCRIPTION_LENGTH } from '../../model/schema'
 import type { FlagType } from '../../model/types'
 import { coerceVariationValue } from '../../model/variation-value'
-import { SectionCard } from '../layout/section-card'
+import { SectionCard } from '../layout/building-blocks'
 import type { FlagSectionProps } from './flag-section-props'
 
 const FLAG_TYPE_OPTIONS: { value: FlagType; label: string }[] = [

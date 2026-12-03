@@ -1,7 +1,7 @@
 import { memo } from 'react'
 
 import { servePaths } from '../../form/serve-paths'
-import { SectionCard } from '../layout/section-card'
+import { SectionCard } from '../layout/building-blocks'
 import type { FlagSectionProps } from './flag-section-props'
 import { ServeEditor } from './serve-editor'
 

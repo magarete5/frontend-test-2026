@@ -14,7 +14,7 @@ import { GripVertical } from 'lucide-react'
 import { cn } from '#/lib/utils'
 
 import { useCan } from '../../form/access'
-import { FOCUS_RING } from '../../form/fields/focus-ring'
+import { FOCUS_RING } from '../../form/fields/field-shell'
 
 /**
  * Small wrappers around dnd-kit shared by the rule list and the condition

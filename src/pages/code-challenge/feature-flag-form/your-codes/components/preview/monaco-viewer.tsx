@@ -1,8 +1,7 @@
+import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import Editor from '@monaco-editor/react'
 import type { EditorProps } from '@monaco-editor/react'
-
-import { useIsDarkTheme } from './use-is-dark-theme'
 
 const OPTIONS: EditorProps['options'] = {
   readOnly: true,
@@ -48,5 +47,23 @@ export default function MonacoViewer({
       loading={loading}
       options={{ ...OPTIONS, ariaLabel: `${path} preview, read-only` }}
     />
+  )
+}
+
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
+  return () => observer.disconnect()
+}
+
+/** Follows the app theme, which the layout toggles via a class on <html>. */
+function useIsDarkTheme(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.classList.contains('dark'),
+    () => false,
   )
 }

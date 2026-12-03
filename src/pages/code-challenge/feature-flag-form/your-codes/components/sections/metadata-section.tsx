@@ -5,10 +5,13 @@ import { cn } from '#/lib/utils'
 import { removeRow } from '../../form/array-actions'
 import { focusAddedField } from '../../form/field-feedback'
 import { createMetadataEntry } from '../../model/defaults'
-import { AddButton } from '../layout/add-button'
-import { ColumnHeaders, TWO_COLUMN_GRID } from '../layout/column-headers'
-import { RemoveButton } from '../layout/remove-button'
-import { SectionCard } from '../layout/section-card'
+import {
+  AddButton,
+  ColumnHeaders,
+  TWO_COLUMN_GRID,
+  RemoveButton,
+  SectionCard,
+} from '../layout/building-blocks'
 import type { FlagSectionProps } from './flag-section-props'
 
 function MetadataSectionComponent({ form, flagIndex }: FlagSectionProps) {

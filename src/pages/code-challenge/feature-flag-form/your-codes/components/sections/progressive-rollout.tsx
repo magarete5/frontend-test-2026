@@ -1,6 +1,6 @@
 import type { RolloutStepKey } from '../../form/serve-paths'
 import { useVariationOptions } from '../../form/use-flag-lists'
-import { InlineText } from '../layout/inline-text'
+import { InlineText } from '../layout/building-blocks'
 import type { ServePartProps } from './serve-editor'
 
 /** Moves users from one variation to another between two dates. */

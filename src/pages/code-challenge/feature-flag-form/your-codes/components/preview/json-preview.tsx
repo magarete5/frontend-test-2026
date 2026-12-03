@@ -17,7 +17,7 @@ import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 
 import { useCan } from '../../form/access'
-import { FOCUS_RING } from '../../form/fields/focus-ring'
+import { FOCUS_RING } from '../../form/fields/field-shell'
 import { countIssues } from '../../form/form-issues'
 import { toEditorState } from '../../form/query-paths'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'

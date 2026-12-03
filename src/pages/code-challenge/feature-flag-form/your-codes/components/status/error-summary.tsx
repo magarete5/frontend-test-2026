@@ -4,7 +4,7 @@ import { CircleAlert } from 'lucide-react'
 
 import { cn } from '#/lib/utils'
 
-import { FOCUS_RING } from '../../form/fields/focus-ring'
+import { FOCUS_RING } from '../../form/fields/field-shell'
 import { collectIssues, sameIssues } from '../../form/form-issues'
 import type { FormIssue } from '../../form/form-issues'
 import { useCheckedNames } from '../../form/revealed-fields'

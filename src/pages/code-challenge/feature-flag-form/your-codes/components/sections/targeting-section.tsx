@@ -12,8 +12,7 @@ import {
   createAnnouncements,
   useSortableSensors,
 } from '../dnd/sortable'
-import { AddButton } from '../layout/add-button'
-import { SectionCard } from '../layout/section-card'
+import { AddButton, SectionCard } from '../layout/building-blocks'
 import type { FlagSectionProps } from './flag-section-props'
 import { TargetingRuleCard } from './targeting-rule-card'
 

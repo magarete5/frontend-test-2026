@@ -7,11 +7,11 @@ import { cn } from '#/lib/utils'
 import { useCan } from '../../form/access'
 import { removeArrayItem } from '../../form/array-actions'
 import { focusAddedField } from '../../form/field-feedback'
-import { FOCUS_RING } from '../../form/fields/focus-ring'
+import { FOCUS_RING } from '../../form/fields/field-shell'
 import { getInvalidFlagIndexes } from '../../form/form-issues'
 import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
 import { createFlag } from '../../model/defaults'
-import { RemoveButton } from '../layout/remove-button'
+import { RemoveButton } from '../layout/building-blocks'
 
 interface FlagTab {
   id: string

@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck } from 'lucide-react'
 import { cn } from '#/lib/utils'
 
 import { fieldDomId } from '../../form/field-feedback'
-import { FOCUS_RING } from '../../form/fields/focus-ring'
+import { FOCUS_RING } from '../../form/fields/field-shell'
 import { getFieldMessage } from '../../form/form-issues'
 import { getServe } from '../../form/serve-paths'
 import type { ServePath } from '../../form/serve-paths'
@@ -12,7 +12,7 @@ import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
 import { useVariationIds, useVariationLabel } from '../../form/use-flag-lists'
 import { summarizeShares } from '../../model/percentage'
 import type { ServePartProps } from './serve-editor'
-import { VariationDot } from './variation-dot'
+import { VariationDot } from '../layout/building-blocks'
 
 /** One percentage per variation, with a running total. */
 export function PercentageRollout(part: ServePartProps) {

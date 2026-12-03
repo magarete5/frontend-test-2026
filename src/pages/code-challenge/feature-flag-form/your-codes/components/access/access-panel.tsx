@@ -8,9 +8,7 @@ import { cn } from '#/lib/utils'
 import { useCan, useRoles } from '../../form/access'
 import { PERMISSIONS, isLastManager } from '../../model/access'
 import type { Role } from '../../model/access'
-import { AddButton } from '../layout/add-button'
-import { RemoveButton } from '../layout/remove-button'
-import { SectionCard } from '../layout/section-card'
+import { AddButton, RemoveButton, SectionCard } from '../layout/building-blocks'
 
 /**
  * Roles, what each may do, and which one the editor is used as. Switching

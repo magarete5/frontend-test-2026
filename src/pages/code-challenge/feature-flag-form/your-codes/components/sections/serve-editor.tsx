@@ -13,7 +13,7 @@ import type { FeatureFlagForm } from '../../form/use-feature-flag-form'
 import { useVariationOptions } from '../../form/use-flag-lists'
 import { prepareRollout } from '../../model/defaults'
 import type { ServeMode } from '../../model/types'
-import { InlineText } from '../layout/inline-text'
+import { InlineText } from '../layout/building-blocks'
 import { PercentageRollout } from './percentage-rollout'
 import { ProgressiveRollout } from './progressive-rollout'
 

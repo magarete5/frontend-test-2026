@@ -8,7 +8,6 @@ import {
   isLastManager,
 } from '../model/access'
 import type { PermissionId, Role } from '../model/access'
-import { useStableList } from './use-stable-list'
 
 /**
  * Who is using the editor and what that role may do.
@@ -168,4 +167,14 @@ export function useCan(permission: PermissionId): boolean {
 /** Names of the valid roles, for the targeting rules to offer. */
 export function useRoleNames(): readonly string[] {
   return useContext(RoleNamesContext)
+}
+
+/**
+ * The same array for as long as its items stay the same, so whatever
+ * subscribes to it re-renders when the content changes, not when a new
+ * array with equal items is built. Items must not contain `|`.
+ */
+function useStableList<T extends string>(items: readonly T[]): T[] {
+  const key = items.join('|')
+  return useMemo(() => (key === '' ? [] : (key.split('|') as T[])), [key])
 }

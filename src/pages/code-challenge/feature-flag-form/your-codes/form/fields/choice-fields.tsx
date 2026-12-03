@@ -5,8 +5,7 @@ import { cn } from '#/lib/utils'
 
 import { fieldDomId } from '../field-feedback'
 import { useFieldContext } from '../form-context'
-import { FieldShell } from './field-shell'
-import { FOCUS_RING } from './focus-ring'
+import { FieldShell, FOCUS_RING } from './field-shell'
 import type { FieldShellProps } from './field-shell'
 
 export interface Option {
