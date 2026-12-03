@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { useStore } from '@tanstack/react-form'
 
+import { useRoleNames } from '../../form/access'
 import { removeRow } from '../../form/array-actions'
 import { queryPaths } from '../../form/query-paths'
 import type { QueryNodePath } from '../../form/query-paths'
@@ -126,13 +127,28 @@ function ConditionValue({ form, path, isList }: ConditionValueProps) {
     const attribute: unknown = form.getFieldValue(attributeName)
     return typeof attribute === 'string' && attribute.trim() === ROLE_ATTRIBUTE
   })
+  const valueName = queryPaths.property(path, 'value')
+  const roleNames = useRoleNames()
+  // Selects the notice, not the value: typing re-renders this component only
+  // when the notice changes.
+  const unknownRoleNotice = useStore(form.store, () => {
+    const value: unknown = form.getFieldValue(valueName)
+    if (!isRole || typeof value !== 'string') return undefined
+    const unknown = (isList ? value.split(',') : [value])
+      .map((name) => name.trim())
+      .filter((name) => name !== '' && !roleNames.includes(name))
+    return unknown.length === 0
+      ? undefined
+      : `No role named ${unknown.join(', ')} yet.`
+  })
 
   return (
-    <form.AppField name={queryPaths.property(path, 'value')}>
+    <form.AppField name={valueName}>
       {(field) => (
         <field.TextField
           label="Value"
           hideLabel
+          description={unknownRoleNotice}
           placeholder={
             isRole
               ? 'Role, e.g. admin'

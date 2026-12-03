@@ -203,6 +203,20 @@ describe('targeting a role', () => {
     ).map((option) => option.getAttribute('value'))
     expect(roleNames).toEqual(['admin', 'editor'])
   })
+
+  it('notices a rule that targets a role nobody defined', async () => {
+    await renderEditor()
+    const notice = 'No role named support yet.'
+    type(screen.getByLabelText('Attribute'), 'role')
+    type(screen.getByLabelText('Value'), 'support')
+    expect(screen.getByText(notice)).toBeTruthy()
+
+    fireEvent.click(button('Add role'))
+    type(screen.getByLabelText('Name of role unnamed role 4'), 'support')
+    expect(screen.queryByText(notice)).toBeNull()
+    // Only a notice: the flag file is still written.
+    expect(await readPreviewText()).toContain("role == 'support'")
+  })
 })
 
 describe('after review', () => {
